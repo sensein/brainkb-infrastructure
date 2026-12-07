@@ -76,7 +76,9 @@ services:
       start_period: 60s
 
   oxigraph:
-    image: ghcr.io/oxigraph/oxigraph:latest
+    # Pinned: query plans and the store format change between versions, so
+    # upgrade on purpose (and re-time the stored queries), not on a pull.
+    image: ghcr.io/oxigraph/oxigraph:${OXIGRAPH_VERSION:-0.5.13}
     container_name: brainkb-oxigraph-sandbox
     volumes:
       - ${OXIGRAPH_DATA_PATH:-oxigraph_data_sandbox}:/data

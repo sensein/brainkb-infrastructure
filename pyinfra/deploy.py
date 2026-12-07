@@ -308,12 +308,21 @@ if FSX_DNS_NAME:
     )
     # The module above only fits today's kernel. Ubuntu installs kernel
     # updates on its own, and after the reboot that activates one, /fsx
-    # wouldn't mount until the deploy ran again. lustre-client-modules-aws
-    # follows the linux-aws kernel package, so apt installs the matching
-    # module alongside each new kernel.
+    # wouldn't mount without a module for that kernel.
+    # lustre-client-modules-aws follows the newest kernel in AWS's FSx repo,
+    # not the one Ubuntu installed (e.g. it pulled the module for 1073 while
+    # Ubuntu had installed 1070), so the module for the newest kernel in
+    # /boot is installed by name as well. If AWS has no build for it yet,
+    # the check below stops the deploy.
     server.shell(
-        name="Install the Lustre client for future kernels (lustre-client-modules-aws)",
-        commands=["DEBIAN_FRONTEND=noninteractive apt-get install -y -qq lustre-client-modules-aws"],
+        name="Install the Lustre client for future kernels",
+        commands=[
+            "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq lustre-client-modules-aws",
+            'newest="$(ls -1 /boot/vmlinuz-* | sed "s|/boot/vmlinuz-||" | sort -V | tail -n 1)"; '
+            'pkg="lustre-client-modules-$newest"; '
+            '! apt-cache show "$pkg" >/dev/null 2>&1 || '
+            'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$pkg"',
+        ],
         _sudo=True,
     )
     server.shell(
