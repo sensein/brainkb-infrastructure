@@ -250,15 +250,16 @@ To run it by hand: `sudo /usr/local/bin/brainkb-graph-backup`.
    live store alone:
 
        f=$(ls -1t /fsx/backups/graph-*.nq.gz | head -n 1)
-       img=$(sudo docker inspect brainkb-oxigraph-sandbox --format '{{.Image}}')
+       img=$(cd ~/sandbox-workspace/brainkb-infrastructure/sandbox && sudo docker compose config --images | grep oxigraph/oxigraph)
        sudo mkdir -p /var/tmp/restore-test
        zcat "$f" | sudo docker run --rm -i -v /var/tmp/restore-test:/data "$img" load --location /data --format nq --non-atomic
        sudo docker run -d --name oxigraph-restore-test --network brainkb-sandbox-network -v /var/tmp/restore-test:/data "$img" serve --location /data --bind 0.0.0.0:7878
        sleep 10; brainkb-graph-count oxigraph-restore-test; brainkb-graph-count
        sudo docker rm -f oxigraph-restore-test && sudo rm -r /var/tmp/restore-test
 
-   `$img` is the image the live Oxigraph runs, so the test uses the same
-   Oxigraph version. `--non-atomic` keeps the load from holding the whole
+   `$img` is the Oxigraph image pinned in `sandbox/docker-compose.yml`,
+   the version the live store runs; it works even if the container is gone,
+   and Docker pulls the image if it isn't on the server. `--non-atomic` keeps the load from holding the whole
    file in memory, which a 4 GB server may not have.
 
    The two counts should match (23,472,446 at the 2026-11-06 copy, plus
