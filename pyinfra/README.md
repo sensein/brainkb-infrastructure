@@ -87,7 +87,7 @@ Day to day, use `push-secrets.py`:
     pyinfra/push-secrets.py backend --delete SOME_KEY          # asks first
 
 Then re-run the deploy (`--data build_ui=false` if only backend values
-changed)). A key that's in SSM but not in the template is still written to
+changed). A key that's in SSM but not in the template is still written to
 the server (at the end of the file), so delete keys that are no longer
 used rather than leaving them. Avoid `aws ssm put-parameter --value ...` for secrets: it leaves
 the value in your shell history.
@@ -198,18 +198,26 @@ it from both FSx and S3; the S3 link doesn't export deletes:
 Its old S3 versions expire after 30 days.
 
 The Lustre client is a kernel module, so its version has to match the
-kernel. The deploy installs two packages:
+kernel. The deploy installs:
 
 - `lustre-client-modules-$(uname -r)`, for the kernel running now. If
   AWS hasn't published a build for it yet, the step stops with a message
   saying so, before anything is mounted.
-- `lustre-client-modules-aws`, which follows Ubuntu's `linux-aws` kernel
-  package. When Ubuntu installs a kernel update on its own, the matching
-  Lustre module comes with it, so `/fsx` still mounts after the reboot.
+- `lustre-client-modules-<newest kernel in /boot>`, for the kernel the
+  next reboot will use. Ubuntu installs kernel updates on its own, so
+  this can be newer than the running one.
+- `lustre-client-modules-aws`. It follows the newest kernel in AWS's FSx
+  repo, not the kernel Ubuntu installed, so it doesn't cover the case
+  above by itself.
 
-A last check looks at the newest installed kernel, the one the next
-reboot will use, and stops if it has no Lustre module. If that happens,
-don't reboot; re-run the deploy once AWS has published the module.
+A last check looks at the newest installed kernel and stops if it has no
+Lustre module (AWS hasn't published one yet). If that happens, don't
+reboot; re-run the deploy once AWS has published the module.
+
+A kernel update installed between deploys gets its module only at the
+next deploy. Until then a reboot leaves `/fsx` unmounted, which stops
+the nightly backup but not the site: Oxigraph's data is on the local
+disk.
 
 ### Graph backups
 
@@ -242,11 +250,17 @@ To run it by hand: `sudo /usr/local/bin/brainkb-graph-backup`.
    live store alone:
 
        f=$(ls -1t /fsx/backups/graph-*.nq.gz | head -n 1)
+       img=$(cd ~/sandbox-workspace/brainkb-infrastructure/sandbox && sudo docker compose config --images | grep oxigraph/oxigraph)
        sudo mkdir -p /var/tmp/restore-test
-       zcat "$f" | sudo docker run --rm -i -v /var/tmp/restore-test:/data ghcr.io/oxigraph/oxigraph:latest load --location /data --format nq
-       sudo docker run -d --name oxigraph-restore-test --network brainkb-sandbox-network -v /var/tmp/restore-test:/data ghcr.io/oxigraph/oxigraph:latest serve --location /data --bind 0.0.0.0:7878
+       zcat "$f" | sudo docker run --rm -i -v /var/tmp/restore-test:/data "$img" load --location /data --format nq --non-atomic
+       sudo docker run -d --name oxigraph-restore-test --network brainkb-sandbox-network -v /var/tmp/restore-test:/data "$img" serve --location /data --bind 0.0.0.0:7878
        sleep 10; brainkb-graph-count oxigraph-restore-test; brainkb-graph-count
        sudo docker rm -f oxigraph-restore-test && sudo rm -r /var/tmp/restore-test
+
+   `$img` is the Oxigraph image pinned in `sandbox/docker-compose.yml`,
+   the version the live store runs; it works even if the container is gone,
+   and Docker pulls the image if it isn't on the server. `--non-atomic` keeps the load from holding the whole
+   file in memory, which a 4 GB server may not have.
 
    The two counts should match (23,472,446 at the 2026-11-06 copy, plus
    anything added since).
