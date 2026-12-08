@@ -285,7 +285,8 @@ The file then shows up on FSx at `/fsx/migrations/`, and stays in S3 as a
 backup.
 
 `import` checks the new Oxigraph is empty, loads the file with Oxigraph's
-bulk loader (`oxigraph load`), and checks the record counts match. The
+bulk loader (`oxigraph load`), compacts the store for faster reads
+(`oxigraph optimize`), and checks the record counts match. The
 bulk loader needs the database to itself, so the sandbox's Oxigraph is
 stopped while it runs and started again afterwards. Loading through the
 HTTP API instead holds the whole load in memory, which a 4 GB instance
@@ -327,6 +328,9 @@ so no Oxigraph password is involved. The production host is reached over
 SSH on its public IP (it has port 22 open and no SSM role), with a
 60-second key from EC2 Instance Connect, the same as `ssh-via-ssm.sh`
 does for the sandbox.
+
+If port 22 on the production host is closed later (SSM only), the
+script's `prod()` step has to switch to an SSM tunnel too.
 
 ## How it connects
 
