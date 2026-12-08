@@ -71,23 +71,23 @@ Secrets (passwords, OAuth client secrets, session keys) are never in this
 repo. For the sandbox they also aren't in files on anyone's laptop: they
 live in **AWS SSM Parameter Store** under `/brainkb/sandbox/`, and PyInfra
 fills them into the env templates at deploy time.
-`pyinfra/push-secrets.py` stores or updates one. Production still keeps
-its secrets in `.env` files on its server.
+`pyinfra/push-secrets.py` stores or updates one.
 
-Where things stand:
+Where things stand: for now OpenTofu and PyInfra manage only the sandbox.
 
-| | Sandbox | Production |
-|---|---|---|
-| Address | test.brainkb.org (and `usermanagement.`, `mlservice.`, `queryservice.` under it) | brainkb.org |
-| Server built by | OpenTofu (`tofu/environments/sandbox/`) | by hand; adopted into OpenTofu as-is (`tofu/environments/production/`, import only) |
-| Set up by | PyInfra (`pyinfra/`) | by hand |
-| Oxigraph data | Server's disk (`/home/ubuntu/oxigraph-db`); nightly backups to FSx at `/fsx/backups` | Server's disk (`/home/ubuntu/oxigraph-db`), backups to FSx (per production's recovery runbook) |
-| Secrets | SSM Parameter Store, `/brainkb/sandbox/` | `.env` files on the server |
+| | Sandbox |
+|---|---|
+| Address | test.brainkb.org for now (and `usermanagement.`, `mlservice.`, `queryservice.` under it) |
+| Server built by | OpenTofu (`tofu/environments/sandbox/`) |
+| Set up by | PyInfra (`pyinfra/`) |
+| Oxigraph version | Pinned in `sandbox/docker-compose.yml` (the `OXIGRAPH_VERSION` default) |
+| Oxigraph data | Server's disk (`/home/ubuntu/oxigraph-db`); nightly backups to FSx at `/fsx/backups`, copied to the S3 bucket |
+| Secrets | SSM Parameter Store, `/brainkb/sandbox/` |
 
-The older sandbox at sandbox.brainkb.org runs on the production server
-beside production, set up by hand from `sandbox/`. Its data was copied to
-test.brainkb.org with `pyinfra/copy-old-graph.sh`; it's kept running for
-now.
+The older sandbox at sandbox.brainkb.org runs on a different, older
+server, and is currently set up by hand from `sandbox/`. Its data was
+copied to test.brainkb.org with `pyinfra/copy-old-graph.sh`; it's kept
+running for now.
 
 ### Standing up or updating the sandbox
 
@@ -169,12 +169,10 @@ see `production/README.md` and `sandbox/README.md` for details.
 
 - **Sandbox (test.brainkb.org):** built by OpenTofu, set up by PyInfra,
   secrets in SSM, nightly graph backups to FSx, data copied from the old sandbox.
-- **Production:** described in OpenTofu as it runs today, not yet applied
-  (the first apply only records the existing resources, and changes
-  nothing). Still set up and deployed by hand.
+- **Production:** not completed yet.
 - **Not yet automated:** OAuth callback URLs at GitHub/ORCID/Globus, MCP,
-  Ollama, production's server setup, and backups and graph history
-  beyond the sandbox's nightly export (rules to be settled in #24).
+  Ollama, and backups and graph history beyond the sandbox's nightly
+  export (rules to be settled in #24).
 
 See each environment's README, `pyinfra/README.md`, and `bootstrap.md` for
 details, and `decisions.md` for the reasoning.
