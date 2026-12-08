@@ -91,19 +91,27 @@ now.
 
 ### Standing up or updating the sandbox
 
-From a laptop with AWS access (`aws sso login --profile sensein-sso`):
+These steps need the `sensein-sso` AWS profile and a login with it; see
+[One-time setup on your laptop](pyinfra/README.md#one-time-setup-on-your-laptop)
+in `pyinfra/README.md`. Both steps run on your laptop, in your local clone
+of this repo (brainkb-infrastructure); neither needs a login on the server.
 
-1. `tofu/environments/sandbox/`: `tofu plan -var-file=sandbox.tfvars`,
-   then `tofu apply -var-file=sandbox.tfvars` (see its README).
-2. From the repo root: `pyinfra pyinfra/inventory.py pyinfra/deploy.py`
-   (see `pyinfra/README.md`; add `--data build_ui=false` to skip the
-   ten-minute UI build).
+1. **AWS resources (OpenTofu)**: the server, load balancer, DNS names,
+   FSx and its S3 bucket. Only needed when these change. In
+   `tofu/environments/sandbox/`: `tofu plan -var-file=sandbox.tfvars`,
+   read the plan, then `tofu apply -var-file=sandbox.tfvars` (see its
+   README).
+2. **What runs on the server (PyInfra)**: code, settings, the backend
+   stack, the UI, the FSx mount and backups. This is the usual deploy.
+   From the repo's top folder:
+   `pyinfra pyinfra/inventory.py pyinfra/deploy.py` (add
+   `--data build_ui=false` to skip the ten-minute UI build). It connects
+   to the server over SSM (see `pyinfra/README.md`).
 
-Day to day, only step 2 is needed: it updates the app code and restarts
-what changed. The server runs this repo at the same commit as your
-checkout, so `git pull` first; the deploy stops if your changes aren't
-committed and pushed, and asks before deploying a checkout that's behind
-GitHub.
+Day to day, only step 2 is needed. The server runs this repo at the same
+commit as your local clone, so `git pull` first; the deploy stops if your
+changes aren't committed and pushed, and asks before deploying a local
+clone that's behind GitHub.
 
 ## Layout
 
@@ -139,8 +147,8 @@ brainkb-infrastructure/
 │   └── README.md
 └── .github/workflows/
     ├── tofu.yml              # fmt + validate on every PR that touches tofu/
-    ├── sandbox-deploy.yml    # manual dispatch, pick ui_branch + backend_branch
-    └── production-deploy.yml # deploys main of both apps; also manually dispatchable
+    ├── sandbox-deploy.yml    # not in use: needs a self-hosted runner; deploy with PyInfra
+    └── production-deploy.yml # not in use: needs a self-hosted runner
 ```
 
 ## Expected checkout layout

@@ -38,7 +38,7 @@ command deploys new code, and also rebuilds a fresh instance from nothing.
 
    When asked, give:
    - SSO start URL: `https://mit.awsapps.com/start`
-   - the region it asks for
+   - SSO region: `us-east-1` (MIT's sign-in portal; the resources themselves are in us-east-2)
    - account: `164409279158`
    - role: `AdministratorAccess` (or whichever your login offers for that account)
    - default region: `us-east-2`
