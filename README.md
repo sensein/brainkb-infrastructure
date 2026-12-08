@@ -1,58 +1,21 @@
 # brainkb-infrastructure
 
-Deployment configuration (sandbox + production) for BrainKB: OpenTofu for the AWS
-resources, PyInfra for setting up the server, and the compose files and env templates
-the apps run with.
+Deployment configuration for BrainKB: OpenTofu for the AWS resources, PyInfra
+for setting up the server, and the compose files and env templates the apps
+run with.
 
-## Why this repo exists
+## The apps
 
-BrainKB today is split across two application repos:
+BrainKB is two application repos, deployed together:
 
-- [`sensein/brainkb-ui`](https://github.com/sensein/brainkb-ui) — Next.js frontend
-- [`sensein/BrainKB`](https://github.com/sensein/BrainKB) — Python backend (API token
+- [`sensein/brainkb-ui`](https://github.com/sensein/brainkb-ui): Next.js frontend
+- [`sensein/BrainKB`](https://github.com/sensein/BrainKB): Python backend (API token
   manager, query service, ML service, user management service, Oxigraph SPARQL store)
 
-Each app repo previously carried its own ad hoc compose files and shell deploy scripts, with
-no single place that described how the two fit together as one deployed system — and that gap
-was already causing real problems: `brainkb-ui`'s own sandbox compose never joined the backend
-network, so sandbox never actually exercised the full stack; `BrainKB/chat_service` has its own
-separate compose file nothing else references; env vars were duplicated inconsistently across
-both repos. This repo centralizes that: the backend's docker-compose stack, env templates for
-both apps, the manual-setup runbook (`bootstrap.md`), and CI workflows, for both **sandbox**
-and **production**.
-
-## What this repo actually orchestrates (and what it doesn't)
-
-The backend runs in Docker — this repo's compose files own that. **The frontend does not run
-in Docker** in either environment: an earlier attempt to containerize both UI and backend
-together hit an issue where Next.js couldn't reach the backend over the shared Docker
-network — really a `NEXT_PUBLIC_*`-vars-need-real-public-URLs problem, not an unfixable Docker
-one (`brainkb-ui`'s own `bin/up.sh` Docker path does solve it correctly, by baking those vars
-as build args). Production (and sandbox) instead deploy the UI directly on the host via PM2,
-using `brainkb-ui`'s own `bin/up-node.sh` — confirmed directly with the person who deploys
-this. This repo still owns the UI's env template (`ui.env.template`) so both halves of the
-deploy are documented in one place, but it doesn't run or build the UI itself.
-
-This was originally modeled loosely on
-[dandi-infrastructure](https://github.com/dandi/dandi-infrastructure), but that comparison
-turned out to be a poor fit worth naming: DANDI's infra repo provisions zero compute — its app
-runs on Heroku (a PaaS), so their Terraform only manages DNS/S3/cert/Heroku-app-config. BrainKB
-has no PaaS underneath it; this repo *is* the compute orchestration layer, which is a
-fundamentally different job.
-
-## Design note: two repos today, by deliberate choice
-
-`brainkb-ui` and `BrainKB` are kept as separate repos for now, each deployed from its own
-branch. This is a decision, not an accident — DANDI itself merged its backend and frontend
-into one repo (`dandi-archive`) after finding two-repo coordination painful, and BrainKB may
-end up doing the same. Nothing here should assume the split is permanent:
-
-- The backend compose file references `BrainKB` via a `${BACKEND_REPO_PATH}` build-context
-  variable (defaulting to a sibling checkout `../BrainKB`), not a hardcoded path.
-- Both apps' env templates already live side by side here, so a future single-repo merge
-  doesn't force a reorganization.
-- The GitHub Actions workflows take `ui_branch` / `backend_branch` as independent inputs so
-  they naturally collapse to "one branch" if the repos merge.
+The backend runs in Docker, from the compose files here. The UI runs on the
+server under PM2, with brainkb-ui's `bin/up-node.sh`; this repo holds its env
+template (`ui.env.template`) but doesn't build or run it (see `decisions.md`
+§12).
 
 ## How the pieces fit
 
@@ -73,7 +36,9 @@ live in **AWS SSM Parameter Store** under `/brainkb/sandbox/`, and PyInfra
 fills them into the env templates at deploy time.
 `pyinfra/push-secrets.py` stores or updates one.
 
-Where things stand: for now OpenTofu and PyInfra manage only the sandbox.
+## Where things stand
+
+For now OpenTofu and PyInfra manage only the sandbox.
 
 | | Sandbox |
 |---|---|
@@ -89,7 +54,13 @@ server, and is currently set up by hand from `sandbox/`. Its data was
 copied to test.brainkb.org with `pyinfra/copy-old-graph.sh`; it's kept
 running for now.
 
-### Standing up or updating the sandbox
+Production: not completed yet.
+
+Not yet automated: OAuth callback URLs at GitHub/ORCID/Globus, MCP, Ollama,
+and backups and graph history beyond the sandbox's nightly export (rules to
+be settled in #24).
+
+## Standing up or updating the sandbox
 
 These steps need the `sensein-sso` AWS profile and a login with it; see
 [One-time setup on your laptop](pyinfra/README.md#one-time-setup-on-your-laptop)
@@ -135,7 +106,7 @@ brainkb-infrastructure/
 │   ├── copy-old-graph.sh     # one-time copy of the old sandbox's data
 │   └── README.md
 ├── production/
-│   ├── docker-compose.yml    # backend only — see "What this repo orchestrates" above
+│   ├── docker-compose.yml    # backend only; the UI runs under PM2 (see "The apps")
 │   ├── backend.env.template
 │   ├── ui.env.template       # becomes brainkb-ui's .env.local; PM2 deploy, not Docker
 │   └── README.md
@@ -165,14 +136,7 @@ some-parent-dir/
 Override `BACKEND_REPO_PATH` in the environment (or in each `.env`) if your layout differs —
 see `production/README.md` and `sandbox/README.md` for details.
 
-## Status
-
-- **Sandbox (test.brainkb.org):** built by OpenTofu, set up by PyInfra,
-  secrets in SSM, nightly graph backups to FSx, data copied from the old sandbox.
-- **Production:** not completed yet.
-- **Not yet automated:** OAuth callback URLs at GitHub/ORCID/Globus, MCP,
-  Ollama, and backups and graph history beyond the sandbox's nightly
-  export (rules to be settled in #24).
+## More
 
 See each environment's README, `pyinfra/README.md`, and `bootstrap.md` for
 details, and `decisions.md` for the reasoning.

@@ -297,6 +297,26 @@ that we control from day one).
   direct `IP:port` for prod's app ports? A change under §6 breaks them.
   Worth enumerating before the ALB migration ships.
 
+### 12. UI on the server under PM2, not in Docker
+
+The backend runs in Docker; the UI runs on the host under PM2
+(brainkb-ui's `bin/up-node.sh`). A first attempt to run both in Docker
+failed because the UI couldn't reach the backend: the `NEXT_PUBLIC_*`
+URLs are baked in at build time and have to be real public URLs.
+brainkb-ui's `bin/up.sh` handles that with build args, but the deploys
+use `up-node.sh`.
+
+**Decided** (2026-09, with Tek).
+
+### 13. Two app repos for now
+
+brainkb-ui and BrainKB stay separate repos, each deployed from its own
+branch. They may be merged later (DANDI merged its backend and frontend
+into one repo, dandi-archive). The compose file finds BrainKB through
+`BACKEND_REPO_PATH`, so a merge needs little change here.
+
+**Decided** for now; revisit if coordinating two repos gets painful.
+
 ---
 
 ## Architecture directions from the implementation spec
