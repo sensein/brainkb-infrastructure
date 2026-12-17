@@ -94,7 +94,11 @@ resource "aws_vpc_security_group_egress_rule" "alb_to_monitoring" {
 
 # The app server's metrics agent and PostgreSQL exporter, from the monitoring server only.
 resource "aws_vpc_security_group_ingress_rule" "app_from_monitoring" {
-  for_each = var.enable_monitoring_server ? merge(local.agent_ports, { postgres = 9187 }) : {}
+  # The agents, PostgreSQL's exporter, and each service's own port for its /metrics (the load balancer's
+  # targets: the UI, user-management, the query service).
+  for_each = var.enable_monitoring_server ? merge(
+    local.agent_ports, { postgres = 9187 }, { for t in var.alb_targets : "service-${t.name}" => t.port }
+  ) : {}
 
   security_group_id            = aws_security_group.app.id
   referenced_security_group_id = aws_security_group.monitoring[0].id
