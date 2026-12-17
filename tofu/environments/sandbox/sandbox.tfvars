@@ -126,6 +126,13 @@ monitoring_instance_type = "t4g.small"
 # API and container metrics (2026-12-16).
 qlever_instance_id = "i-0b1a6d7f1503d4f0d"
 
-# The sandbox's BrainKB MCP server (sensein/brainkb_mcp), deployed outside this
-# stack; the monitoring server checks <url>/healthz.
-mcp_url = "https://mcp.sandbox.brainkb.org"
+# BrainKB's MCP server (sensein/brainkb_mcp) for test.brainkb.org, on the app
+# server next to its backend (2026-12-16): https://mcp.test.brainkb.org/mcp.
+# Branch: --data mcp_branch=... (default main). The monitoring server checks it.
+enable_mcp   = true
+mcp_hostname = "mcp.test.brainkb.org"
+
+# status.brainkb.org (the shared monitoring stack, brainkb-monitoring) signs in
+# through test.brainkb.org's user-management (2026-12-16): its callback is
+# allowed here, with the audience monitoring.
+sso_extra_return_urls = ["https://status.brainkb.org/manage/sso/callback"]

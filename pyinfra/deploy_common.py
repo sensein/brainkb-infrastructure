@@ -30,10 +30,12 @@ BACKEND_DIR = f"{WORKSPACE}/BrainKB"
 UI_DIR = f"{WORKSPACE}/brainkb-ui"
 
 MONITOR_DIR = f"{WORKSPACE}/monitor-braibkb-services"
+MCP_DIR = f"{WORKSPACE}/brainkb_mcp"
 
 INFRA_URL = "https://github.com/sensein/brainkb-infrastructure.git"
 # Prometheus + Grafana stack and the metrics agent (monitoring.py, install_monitoring_agent).
 MONITOR_URL = "https://github.com/sensein/monitor-braibkb-services.git"
+MCP_URL = "https://github.com/sensein/brainkb_mcp.git"
 BACKEND_URL = "https://github.com/sensein/BrainKB.git"
 UI_URL = "https://github.com/sensein/brainkb-ui.git"
 

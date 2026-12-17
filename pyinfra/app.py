@@ -17,7 +17,7 @@ from pyinfra.operations import files, server
 sys.path.insert(0, str(Path(host.data.repo_root) / "pyinfra"))
 from deploy_common import (  # noqa: E402
     BACKEND_DIR, BACKEND_URL, BACKUP_CRON, INFRA_DIR, INFRA_URL, OXIGRAPH_CONTAINER,
-    UI_DIR, UI_URL, check_out, host_basics, install_backup, install_graph_count,
+    MCP_DIR, MCP_URL, UI_DIR, UI_URL, check_out, host_basics, install_backup, install_graph_count,
     install_graph_metrics, install_monitoring_agent, load_secrets, local_commit, render_env, REPO_ROOT,
 )
 
@@ -96,21 +96,35 @@ UI_SETTINGS = {
 # browser back to its /manage/sso/callback, and issues it access tokens for the audience "monitoring".
 # Added to whatever the secrets (or BrainKB's defaults) already allow, so the MCP server keeps working.
 MONITORING = host.data.get("monitoring")
+# The MCP server on this server (enable_mcp in tofu, mcp.tf), or None. Its OAuth sign-in returns to
+# https://<hostname>/oauth/callback, which user-management must allow too.
+MCP = host.data.get("mcp")
 backend_secrets = load_secrets("backend")
-if MONITORING:
-    def _with(current, extra):
-        items = [i.strip() for i in current.split(",") if i.strip()]
-        return ",".join(items + [extra] if extra not in items else items)
 
+
+def _with(current, extras):
+    items = [i.strip() for i in current.split(",") if i.strip()]
+    return ",".join(items + [e for e in extras if e not in items])
+
+
+return_urls = (
+    ([f"https://{MONITORING['hostname']}/manage/sso/callback"] if MONITORING else [])
+    + ([f"https://{MCP['hostname']}/oauth/callback"] if MCP else [])
+    # Other monitoring servers that sign in through this user-management (tofu sso_extra_return_urls),
+    # e.g. status.brainkb.org.
+    + list(host.data.get("sso_extra_return_urls") or [])
+)
+if return_urls:
     BACKEND_SETTINGS["USERMANAGEMENT_CLI_RETURN_URLS"] = _with(
         backend_secrets.get("USERMANAGEMENT_CLI_RETURN_URLS")
         # BrainKB's default (usermanagement_service/core/configuration.py) when the key isn't set
         or "https://mcp.brainkb.org/oauth/callback,https://mcp.sandbox.brainkb.org/oauth/callback",
-        f"https://{MONITORING['hostname']}/manage/sso/callback",
+        return_urls,
     )
+if MONITORING or host.data.get("sso_extra_return_urls"):
     BACKEND_SETTINGS["USERMANAGEMENT_TOKEN_AUDIENCES"] = _with(
         backend_secrets.get("USERMANAGEMENT_TOKEN_AUDIENCES") or "usermanagement,query_service,ml_service,chat_service",
-        "monitoring",
+        ["monitoring"],
     )
 
 backend_values = {**backend_secrets, **BACKEND_SETTINGS}
@@ -258,6 +272,46 @@ if GRAPH:
     )
 elif DATA_BUCKET:
     install_backup(DATA_BUCKET)
+
+# ---- MCP server --------------------------------------------------------------
+# sensein/brainkb_mcp (enable_mcp in tofu), from sandbox/mcp/docker-compose.yml, next to the backend on
+# its Docker network. --data mcp_branch=... picks the branch (default main).
+
+if MCP:
+    mcp_secrets = load_secrets("mcp")
+    if not mcp_secrets.get("MCP_OAUTH_SECRET"):
+        raise RuntimeError(
+            "MCP_OAUTH_SECRET is missing from the mcp secrets (it signs the connector apps' sign-ins). "
+            "Set one with: pyinfra/push-secrets.py mcp --set MCP_OAUTH_SECRET  "
+            "(generate it with: python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+        )
+    check_out([(MCP_URL, MCP_DIR, host.data.get("mcp_branch", "main"))])
+    files.put(
+        name="Write the MCP server's .env",
+        src=io.StringIO("\n".join([
+            "# Written by pyinfra/app.py.",
+            f"MCP_REPO_PATH={MCP_DIR}",
+            f"MCP_PORT={MCP['port']}",
+            f"MCP_METRICS_PORT={MCP['metrics_port']}",
+            f"MCP_PUBLIC_HOST={MCP['hostname']}",
+            f"MCP_OAUTH_SECRET={mcp_secrets['MCP_OAUTH_SECRET']}",
+            f"MCP_TRUSTED_PROXIES={MCP['trusted_proxies']}",
+        ]) + "\n"),
+        dest=f"{INFRA_DIR}/sandbox/mcp/.env",
+        mode="600",
+    )
+    server.shell(
+        name="Build and start the MCP server",
+        commands=[f"cd {INFRA_DIR}/sandbox/mcp && docker compose up -d --build --remove-orphans"],
+        _sudo=True,
+    )
+    server.shell(
+        name="Check the MCP server answers",
+        commands=[
+            f"for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:{MCP['port']}/healthz && exit 0; sleep 2; done; "
+            "echo 'The MCP server is not answering /healthz.' >&2; exit 1",
+        ],
+    )
 
 # ---- Metrics for the monitoring server -------------------------------------
 # Only with a monitoring server: host and container metrics, PostgreSQL's statistics (postgres-exporter,

@@ -376,7 +376,7 @@ resource "aws_route53_record" "monitoring" {
 
 # ---- A QLever server outside this stack (qlever_instance_id) ------------------------------------------
 # It's in another VPC, so the monitoring server reaches it on its public IP: the API's health on port 80
-# (public anyway) and the metrics agent on 9100-9102 (node, API, containers), which only the monitoring
+# and the metrics agent on 9100-9102 (node, API, containers), which only the monitoring
 # server's Elastic IP may open. The rule is tofu's own, next to the ones that server's CloudFormation
 # stack manages, which leaves it alone.
 
@@ -402,5 +402,18 @@ resource "aws_vpc_security_group_ingress_rule" "qlever_from_monitoring" {
   to_port           = 9102
   cidr_ipv4         = "${aws_eip.monitoring[0].public_ip}/32"
   description       = "Metrics for the BrainKB ${var.environment} monitoring server"
+  tags              = local.tags
+}
+
+# The API's health check (port 80), which that stack opens only to its own allowed ranges.
+resource "aws_vpc_security_group_ingress_rule" "qlever_api_from_monitoring" {
+  count = length(data.aws_instance.qlever)
+
+  security_group_id = sort(data.aws_instance.qlever[0].vpc_security_group_ids)[0]
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+  cidr_ipv4         = "${aws_eip.monitoring[0].public_ip}/32"
+  description       = "API health check for the BrainKB ${var.environment} monitoring server"
   tags              = local.tags
 }

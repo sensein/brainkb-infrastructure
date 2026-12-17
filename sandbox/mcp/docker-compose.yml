@@ -1,0 +1,45 @@
+# BrainKB's MCP server (sensein/brainkb_mcp) on the sandbox's app server (enable_mcp in tofu, mcp.tf).
+# Started by pyinfra/app.py, which checks out brainkb_mcp (--data mcp_branch=..., default main) and
+# writes .env next to this file.
+#
+# Port 8080 is published for the ALB (the security group opens it to the ALB alone), 9101 (Prometheus
+# metrics) for the monitoring server alone. It reaches the backend on the sandbox's Docker network.
+
+name: brainkb-mcp-sandbox
+
+services:
+  mcp:
+    build: ${MCP_REPO_PATH:?MCP_REPO_PATH must be set in .env}
+    image: brainkb-mcp:sandbox
+    container_name: brainkb-mcp-sandbox
+    ports:
+      - "${MCP_PORT:-8080}:8080"
+      - "${MCP_METRICS_PORT:-9101}:9101"
+    environment:
+      MCP_TRANSPORT: streamable-http
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8080"
+      MCP_METRICS_PORT: "9101"
+      BRAINKB_URL: http://brainkb-unified-sandbox:8010
+      USERMANAGEMENT_URL: http://brainkb-unified-sandbox:8004
+      MCP_PUBLIC_HOST: ${MCP_PUBLIC_HOST:?MCP_PUBLIC_HOST must be set in .env}
+      MCP_OAUTH_SECRET: ${MCP_OAUTH_SECRET:?MCP_OAUTH_SECRET must be set in .env}
+      MCP_TRUSTED_PROXIES: ${MCP_TRUSTED_PROXIES:-}
+      MCP_MAINTENANCE_FILE: /var/lib/brainkb-mcp/maintenance.json
+      MCP_UPLOAD_DIR: /var/lib/brainkb-uploads
+    volumes:
+      - mcp_state:/var/lib/brainkb-mcp
+      - mcp_uploads:/var/lib/brainkb-uploads
+    mem_limit: ${MCP_MEM_LIMIT:-1g}
+    networks:
+      - brainkb-sandbox-network
+    restart: unless-stopped
+
+volumes:
+  mcp_state:
+  mcp_uploads:
+
+networks:
+  brainkb-sandbox-network:
+    external: true
+    name: brainkb-sandbox-network

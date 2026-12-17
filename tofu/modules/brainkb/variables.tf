@@ -200,8 +200,38 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "sso_extra_return_urls" {
+  description = "Sign-in callbacks of monitoring servers outside this stack that sign in through this environment's user-management (e.g. https://status.brainkb.org/manage/sso/callback). pyinfra adds them to USERMANAGEMENT_CLI_RETURN_URLS, with the audience monitoring."
+  type        = list(string)
+  default     = []
+}
+
+variable "enable_mcp" {
+  description = "If true, run BrainKB's MCP server (sensein/brainkb_mcp) on the app server, at mcp_hostname on this ALB with a certificate of its own (mcp.tf). pyinfra/app.py deploys it."
+  type        = bool
+  default     = false
+}
+
+variable "mcp_hostname" {
+  description = "Public hostname of the MCP server (its endpoint is https://<hostname>/mcp)."
+  type        = string
+  default     = null
+}
+
+variable "mcp_port" {
+  description = "Port of the MCP server on the app server (the ALB forwards to it)."
+  type        = number
+  default     = 8080
+}
+
+variable "mcp_metrics_port" {
+  description = "Port of the MCP server's Prometheus metrics on the app server, open to the monitoring server only."
+  type        = number
+  default     = 9101
+}
+
 variable "mcp_url" {
-  description = "Base URL of this environment's BrainKB MCP server (sensein/brainkb_mcp, deployed outside this stack), for the monitoring server to check (GET <url>/healthz). Null: not checked."
+  description = "Base URL of a BrainKB MCP server deployed outside this stack, for the monitoring server to check (GET <url>/healthz). Null: the one this stack runs (enable_mcp), if any."
   type        = string
   default     = null
 }
