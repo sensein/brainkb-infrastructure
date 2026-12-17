@@ -59,8 +59,8 @@ SERVICES = [
     {
         "id": "website", "name": "BrainKB website", "description": f"https://{APP_HOSTNAME}",
         "health_url": f"https://{APP_HOSTNAME}/", "probe_module": "http_2xx", "public": True,
-        # The app server's host, its containers (the backend, PostgreSQL, ...) and PostgreSQL itself
-        "targets": {"node": f"{APP_IP}:9100", "containers": f"{APP_IP}:9102", "database": f"{APP_IP}:9187",
+        # The app server's host and its containers (the backend, PostgreSQL, ...)
+        "targets": {"node": f"{APP_IP}:9100", "containers": f"{APP_IP}:9102",
                     # the UI's Node.js process (brainkb-ui src/app/api/metrics)
                     "app": f"{APP_IP}:3000"},
         "app_metrics_path": "/api/metrics",
@@ -76,6 +76,13 @@ SERVICES = [
         "id": "query-service", "name": "Query service", "description": "Knowledge graph queries",
         "health_url": f"https://queryservice.{APP_HOSTNAME}/docs", "probe_module": "http_2xx", "public": True,
         "targets": {"app": f"{APP_IP}:8010"},
+    },
+    {
+        # Admins only (not on the public page): the backend's PostgreSQL, checked through postgres-exporter,
+        # which must reach the database (pg_up 1); its statistics are the database metrics.
+        "id": "postgres", "name": "PostgreSQL", "description": "The backend's database, on the app server",
+        "health_url": f"http://{APP_IP}:9187/metrics", "probe_module": "postgres_up", "public": False,
+        "targets": {"database": f"{APP_IP}:9187"},
     },
 ]
 ENGINE_NAME = "QLever" if (GRAPH or {}).get("engine") == "qlever" else "Oxigraph"
