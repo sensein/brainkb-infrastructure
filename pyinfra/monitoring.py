@@ -78,9 +78,11 @@ SERVICES = [
         "targets": {"app": f"{APP_IP}:8010"},
     },
 ]
+ENGINE_NAME = "QLever" if (GRAPH or {}).get("engine") == "qlever" else "Oxigraph"
 if GRAPH:
     SERVICES.append({
-        "id": "graph-database", "name": "Graph database", "description": f"{'QLever' if GRAPH.get('engine') == 'qlever' else 'Oxigraph'} on the graph server",
+        # The name says which engine runs: "Graph database (Oxigraph)" or "Graph database (QLever)"
+        "id": "graph-database", "name": f"Graph database ({ENGINE_NAME})", "description": f"{ENGINE_NAME} on the graph server",
         # the nginx in front of the graph database asks for a login (401): answering at all means it's up
         "health_url": f"http://{GRAPH['private_ip']}:{GRAPH['port']}/query", "probe_module": "reachable",
         "public": True,
@@ -104,7 +106,7 @@ QLEVER = (host.data.get("monitoring") or {}).get("qlever")
 if QLEVER:
     ip = QLEVER["public_ip"]
     SERVICES.append({
-        "id": "qlever", "name": "QLever", "description": "QLever SPARQL server (qlever_database)",
+        "id": "qlever", "name": "QLever (Wikidata)", "description": "QLever SPARQL server with Wikidata (qlever_database), outside this stack",
         "health_url": f"http://{ip}/health", "probe_module": "http_2xx", "public": True,
         "targets": {"node": f"{ip}:9100", "app": f"{ip}:9101", "containers": f"{ip}:9102"},
     })
