@@ -200,6 +200,12 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "qlever_instance_id" {
+  description = "A QLever server outside this stack (sensein/qlever_database, its own CloudFormation stack) for the monitoring server to watch: its API health on port 80 (public), and its metrics on 9100-9102, which tofu opens on that server's security group to the monitoring server's Elastic IP alone. Null: not watched."
+  type        = string
+  default     = null
+}
+
 variable "graph_instance_type" {
   description = "EC2 instance type for the graph server."
   type        = string
@@ -228,4 +234,58 @@ variable "graph_port" {
   description = "Port of Oxigraph's nginx on the graph server, open to the app server only."
   type        = number
   default     = 7878
+}
+
+variable "enable_monitoring_server" {
+  description = "If true, run monitoring (Prometheus and Grafana, monitoring.tf) on a small server of its own, with a public status page at monitoring_hostname through this ALB."
+  type        = bool
+  default     = false
+}
+
+variable "monitoring_hostname" {
+  description = "Hostname of the status page and Grafana, e.g. status.test.brainkb.org. It gets its own certificate on the ALB listener."
+  type        = string
+  default     = null
+}
+
+variable "monitoring_instance_type" {
+  description = "EC2 instance type for the monitoring server. Graviton types get the arm64 image."
+  type        = string
+  default     = "t4g.small"
+}
+
+variable "monitoring_ami_id" {
+  description = "Image for the monitoring server. Null: the latest Ubuntu 22.04 for the instance type's architecture."
+  type        = string
+  default     = null
+}
+
+variable "monitoring_root_volume_size_gb" {
+  description = "Root EBS volume of the monitoring server in GB (OS and Docker images)."
+  type        = number
+  default     = 20
+}
+
+variable "monitoring_data_volume_size_gb" {
+  description = "EBS volume for Prometheus history and Grafana's database, in GB. 20 GB holds 90 days for a handful of servers."
+  type        = number
+  default     = 20
+}
+
+variable "monitoring_port" {
+  description = "Port of the monitoring gateway (Grafana and the admin page) on the monitoring server, open to the ALB only."
+  type        = number
+  default     = 3000
+}
+
+variable "monitoring_instance_name" {
+  description = "Name tag of the monitoring server's EC2 instance; null: <name>-monitoring, like its other resources."
+  type        = string
+  default     = null
+}
+
+variable "monitoring_public_path" {
+  description = "Where the ALB sends visitors of the monitoring hostname's / without a Grafana session: the shared status dashboard. The token is stack/grafana/public.json in sensein/monitor-braibkb-services."
+  type        = string
+  default     = "/public-dashboards/f7a3af585e734edc821110b2f37dd22d"
 }

@@ -231,6 +231,18 @@ Decided at or after the 2026-12-11 meeting (Dorota, Tek); details in the
 
 ---
 
+## Monitoring server (2026-12-16)
+
+Prometheus and Grafana from sensein/monitor-braibkb-services, on a small server of their own (t4g.small,
+`enable_monitoring_server`), with a public status page at `status.test.brainkb.org` on the sandbox ALB.
+Sign-in is BrainKB's own user-management (Globus), not a separate Globus app or Keycloak: one list of
+people and roles for all of BrainKB. BrainKB SuperAdmins/Admins are monitoring (super) admins; others are
+added on the monitoring admin page. Keycloak was considered for central sign-in across BrainKB and left for
+a later, platform-wide decision; Grafana would then switch with configuration only. Details:
+`pyinfra/README.md`, "Monitoring".
+
+---
+
 ## Second-tier decisions
 
 Can wait past v1 sandbox; must resolve before prod cutover.

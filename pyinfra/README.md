@@ -4,7 +4,9 @@
 OpenTofu-managed sandbox instance in one command: swap, Docker,
 Node/PM2, the three repos, both env files, the backend stack and the UI.
 With a graph server (`enable_graph_server` in tofu), it also sets up
-Oxigraph and its nginx there (see "Graph server").
+Oxigraph and its nginx there (see "Graph server"), and with a monitoring
+server (`enable_monitoring_server`), Prometheus and Grafana (see
+"Monitoring").
 OpenTofu builds the server (`../tofu/environments/sandbox/`); PyInfra
 sets up what runs on it.
 
@@ -14,9 +16,10 @@ command deploys new code, and also rebuilds a fresh instance from nothing.
 | File | What it is |
 |---|---|
 | `inventory.py` | Finds the instance from `tofu output` |
-| `deploy.py` | Runs `app.py` on the app server and `graph.py` on the graph server |
+| `deploy.py` | Runs `app.py` on the app server, `graph.py` on the graph server and `monitoring.py` on the monitoring server |
 | `app.py` | The app server's setup steps |
 | `graph.py` | The graph server's setup steps (see "Graph server") |
+| `monitoring.py` | The monitoring server's setup steps (see "Monitoring") |
 | `deploy_common.py` | Code both use: secrets, checkouts, the backup script |
 | `ssh-via-ssm.sh` | Connects without port 22 (see "How it connects") |
 | `push-secrets.py` | Stores secrets in SSM Parameter Store (see "Secrets") |
@@ -285,6 +288,62 @@ in `sandbox.tfvars`):
      the record count it prints matches the one before.
   4. `pyinfra pyinfra/inventory.py pyinfra/deploy.py --limit sandbox`,
      to point the backend at the new IP.
+
+## Monitoring
+
+Prometheus and Grafana ([sensein/monitor-braibkb-services](https://github.com/sensein/monitor-braibkb-services))
+on a small server of their own (decided 2026-12-16). `enable_monitoring_server = true` in `sandbox.tfvars`
+creates it (`tofu/modules/brainkb/monitoring.tf`):
+
+- a t4g.small (2 GB, Graviton) with an EBS volume of its own, mounted at `/data/monitoring`: Prometheus
+  history (90 days), Grafana's accounts and settings, and what admins set on the admin page. Tofu won't
+  delete it (`prevent_destroy`);
+- `monitoring_hostname` (status.test.brainkb.org) on this ALB, with a certificate of its own added to the
+  listener. `/` shows the public status page to visitors and Grafana to signed-in people;
+- security groups: Grafana from the ALB only; the app and graph servers' metrics ports (9100 host,
+  9102 containers, 9187 PostgreSQL on the app server, and the graph nginx for its health check) from the
+  monitoring server only.
+
+What the deploy sets up, with nothing to click:
+
+| Where | What |
+|---|---|
+| monitoring server | The stack, sign-in through BrainKB, the services to watch (the website, user-management, the query service, the graph database, with their health checks and metrics endpoints), the public status page |
+| app server | The metrics agent (host, containers) and postgres-exporter (PostgreSQL statistics, with the backend's database login). User-management's settings gain the monitoring server's sign-in callback (`USERMANAGEMENT_CLI_RETURN_URLS`) and the audience `monitoring` (`USERMANAGEMENT_TOKEN_AUDIENCES`), added to what's already allowed |
+| graph server | The metrics agent, and every 15 minutes the graph's record count and the newest backup's age |
+
+It also watches the QLever server (`qlever_instance_id` in `sandbox.tfvars`, the sensein/qlever_database
+stack): its API's health, and its host, API and container metrics. That server is in another VPC, so the
+monitoring server has an Elastic IP and tofu opens QLever's metrics ports (9100-9102) to that address alone.
+
+The BrainKB services report their own requests per route at `/metrics` (the UI at `/api/metrics`, BrainKB and
+brainkb-ui branch `monitoring-metrics` until merged: `--data brainkb_branch=monitoring-metrics --data
+ui_branch=monitoring-metrics`). The load balancer answers 404 for those paths on every hostname; the
+monitoring server reaches the service ports directly.
+
+**Sign-in** is BrainKB's own (user-management, with Globus). BrainKB SuperAdmins become monitoring super
+admins and BrainKB Admins become admins; anyone else gets in only if an admin adds them on the admin page
+(`/manage` → People). Admins also add services there (any URL, optional metrics endpoints), choose which
+appear on the public status page, and schedule maintenance.
+
+**First rollout:**
+
+1. A password for Grafana's built-in admin account, used by the deploy and for emergencies
+   (`/login?local=1`):
+
+       pyinfra/push-secrets.py monitoring --set GRAFANA_ADMIN_PASSWORD     # e.g. openssl rand -hex 24
+
+   Optional: `--set SUPER_ADMINS` (comma-separated emails) for super admins who aren't BrainKB SuperAdmins.
+2. `tofu apply` in `tofu/environments/sandbox`: the server, its volume, the ALB rules, certificate and DNS
+   record, and the security group rules.
+3. Deploy all three servers, so the agents run and user-management allows the sign-in:
+
+       pyinfra pyinfra/inventory.py pyinfra/deploy.py
+
+4. Open https://status.test.brainkb.org (public page) and "Team sign-in".
+
+Later deploys: `--limit monitoring` for the monitoring server alone; `--data monitoring_ref=<branch>` to try a
+branch of the monitoring repo (default `main`).
 
 ## Graph backups
 

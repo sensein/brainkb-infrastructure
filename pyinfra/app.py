@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(host.data.repo_root) / "pyinfra"))
 from deploy_common import (  # noqa: E402
     BACKEND_DIR, BACKEND_URL, BACKUP_CRON, INFRA_DIR, INFRA_URL, OXIGRAPH_CONTAINER,
     UI_DIR, UI_URL, check_out, host_basics, install_backup, install_graph_count,
-    load_secrets, local_commit, render_env, REPO_ROOT,
+    install_graph_metrics, install_monitoring_agent, load_secrets, local_commit, render_env, REPO_ROOT,
 )
 
 HOSTNAME = host.data.public_hostname  # test.brainkb.org
@@ -92,7 +92,28 @@ UI_SETTINGS = {
 }
 
 
-backend_values = {**load_secrets("backend"), **BACKEND_SETTINGS}
+# Sign-in for the monitoring server (enable_monitoring_server in tofu): BrainKB's user-management sends the
+# browser back to its /manage/sso/callback, and issues it access tokens for the audience "monitoring".
+# Added to whatever the secrets (or BrainKB's defaults) already allow, so the MCP server keeps working.
+MONITORING = host.data.get("monitoring")
+backend_secrets = load_secrets("backend")
+if MONITORING:
+    def _with(current, extra):
+        items = [i.strip() for i in current.split(",") if i.strip()]
+        return ",".join(items + [extra] if extra not in items else items)
+
+    BACKEND_SETTINGS["USERMANAGEMENT_CLI_RETURN_URLS"] = _with(
+        backend_secrets.get("USERMANAGEMENT_CLI_RETURN_URLS")
+        # BrainKB's default (usermanagement_service/core/configuration.py) when the key isn't set
+        or "https://mcp.brainkb.org/oauth/callback,https://mcp.sandbox.brainkb.org/oauth/callback",
+        f"https://{MONITORING['hostname']}/manage/sso/callback",
+    )
+    BACKEND_SETTINGS["USERMANAGEMENT_TOKEN_AUDIENCES"] = _with(
+        backend_secrets.get("USERMANAGEMENT_TOKEN_AUDIENCES") or "usermanagement,query_service,ml_service,chat_service",
+        "monitoring",
+    )
+
+backend_values = {**backend_secrets, **BACKEND_SETTINGS}
 backend_env = render_env((REPO_ROOT / "sandbox" / "backend.env.template").read_text(), backend_values)
 
 ui_secrets = load_secrets("ui")
@@ -237,6 +258,18 @@ if GRAPH:
     )
 elif DATA_BUCKET:
     install_backup(DATA_BUCKET)
+
+# ---- Metrics for the monitoring server -------------------------------------
+# Only with a monitoring server: host and container metrics, PostgreSQL's statistics (postgres-exporter,
+# with the backend's own database login), and the graph's metrics while Oxigraph runs here.
+
+if MONITORING:
+    install_monitoring_agent(postgres={
+        "user": backend_values.get("JWT_POSTGRES_DATABASE_USER") or "postgres",
+        "password": backend_values.get("JWT_POSTGRES_DATABASE_PASSWORD") or "postgres",
+    })
+    if not GRAPH:
+        install_graph_metrics()
 
 # ---- UI --------------------------------------------------------------------
 

@@ -52,3 +52,13 @@ output "graph_private_ip" {
   description = "Graph server's private IP — null when enable_graph_server=false."
   value       = module.brainkb.graph_private_ip
 }
+
+output "monitoring_instance_id" {
+  description = "Monitoring server's EC2 instance ID — null when enable_monitoring_server=false."
+  value       = module.brainkb.monitoring_instance_id
+}
+
+output "monitoring_url" {
+  description = "Status page and Grafana — null when enable_monitoring_server=false."
+  value       = module.brainkb.monitoring_url
+}

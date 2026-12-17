@@ -100,6 +100,25 @@ output "pyinfra" {
 
     data_bucket_name = local.data_bucket_enabled ? aws_s3_bucket.data[0].id : null
 
+    # The app server's private address, which the monitoring server scrapes.
+    app_private_ip = aws_instance.app.private_ip
+
+    # The monitoring server (monitoring.tf), or null when there isn't one.
+    monitoring = var.enable_monitoring_server ? {
+      instance_id    = aws_instance.monitoring[0].id
+      private_ip     = aws_instance.monitoring[0].private_ip
+      port           = var.monitoring_port
+      hostname       = var.monitoring_hostname
+      public_path    = var.monitoring_public_path
+      data_volume_id = aws_ebs_volume.monitoring_data[0].id
+      public_ip      = aws_eip.monitoring[0].public_ip
+      # The QLever server it watches (qlever_instance_id), or null.
+      qlever = length(data.aws_instance.qlever) > 0 ? {
+        instance_id = var.qlever_instance_id
+        public_ip   = data.aws_instance.qlever[0].public_ip
+      } : null
+    } : null
+
     # The graph server (graph.tf), or null when there isn't one.
     graph = var.enable_graph_server ? {
       instance_id    = aws_instance.graph[0].id
@@ -108,4 +127,14 @@ output "pyinfra" {
       data_volume_id = aws_ebs_volume.graph_data[0].id
     } : null
   }
+}
+
+output "monitoring_instance_id" {
+  description = "EC2 instance ID of the monitoring server — null when enable_monitoring_server is false."
+  value       = var.enable_monitoring_server ? aws_instance.monitoring[0].id : null
+}
+
+output "monitoring_url" {
+  description = "Status page and Grafana — null when enable_monitoring_server is false."
+  value       = var.enable_monitoring_server ? "https://${var.monitoring_hostname}" : null
 }

@@ -136,6 +136,31 @@ resource "aws_lb_listener_rule" "host_based" {
   tags = local.tags
 }
 
+# The services' Prometheus metrics (/metrics on the BrainKB services, /api/metrics on the UI) have
+# no login and aren't for the public: 404 here, on every hostname, before the host rules. The
+# monitoring server scrapes the service ports directly (monitoring.tf).
+resource "aws_lb_listener_rule" "block_metrics" {
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 10
+
+  condition {
+    path_pattern {
+      values = ["/metrics", "/metrics/*", "/api/metrics", "/api/metrics/*"]
+    }
+  }
+
+  action {
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/plain"
+      message_body = "Not found."
+      status_code  = "404"
+    }
+  }
+
+  tags = local.tags
+}
+
 # HTTP :80 → HTTPS :443 permanent redirect.
 resource "aws_lb_listener" "http_redirect" {
   load_balancer_arn = aws_lb.app.arn

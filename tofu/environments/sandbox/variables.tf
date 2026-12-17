@@ -76,6 +76,12 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "qlever_instance_id" {
+  description = "A QLever server outside this stack for the monitoring server to watch — see the brainkb module's qlever_instance_id. Set in sandbox.tfvars."
+  type        = string
+  default     = null
+}
+
 variable "graph_instance_type" {
   description = "EC2 instance type for the graph server."
   type        = string
@@ -86,4 +92,28 @@ variable "graph_data_volume_size_gb" {
   description = "EBS volume for the graph store in GB — see the brainkb module's graph_data_volume_size_gb."
   type        = number
   default     = 30
+}
+
+variable "enable_monitoring_server" {
+  description = "If true, monitoring (Prometheus and Grafana) runs on a small server of its own — see the brainkb module's enable_monitoring_server. Set in sandbox.tfvars."
+  type        = bool
+  default     = false
+}
+
+variable "monitoring_hostname" {
+  description = "Hostname of the status page and Grafana. Set in sandbox.tfvars."
+  type        = string
+  default     = null
+}
+
+variable "monitoring_instance_type" {
+  description = "EC2 instance type for the monitoring server."
+  type        = string
+  default     = "t4g.small"
+}
+
+variable "monitoring_instance_name" {
+  description = "Name tag of the monitoring server's instance — see the brainkb module's monitoring_instance_name. Set in sandbox.tfvars."
+  type        = string
+  default     = null
 }
