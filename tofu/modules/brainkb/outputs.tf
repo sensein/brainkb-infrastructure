@@ -111,7 +111,7 @@ output "pyinfra" {
       hostname       = var.monitoring_hostname
       public_path    = var.monitoring_public_path
       data_volume_id = aws_ebs_volume.monitoring_data[0].id
-      public_ip      = aws_eip.monitoring[0].public_ip
+      public_ip      = try(aws_eip.monitoring[0].public_ip, aws_instance.monitoring[0].public_ip)
       # The MCP server it checks: mcp_url, else this stack's own (enable_mcp), else null.
       mcp_url = var.mcp_url != null ? var.mcp_url : (var.enable_mcp ? "https://${var.mcp_hostname}" : null)
       # The QLever server it watches (qlever_instance_id), or null.
