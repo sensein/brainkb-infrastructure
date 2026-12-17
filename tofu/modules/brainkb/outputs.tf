@@ -111,6 +111,12 @@ output "pyinfra" {
       hostname       = var.monitoring_hostname
       public_path    = var.monitoring_public_path
       data_volume_id = aws_ebs_volume.monitoring_data[0].id
+      public_ip      = aws_eip.monitoring[0].public_ip
+      # The QLever server it watches (qlever_instance_id), or null.
+      qlever = length(data.aws_instance.qlever) > 0 ? {
+        instance_id = var.qlever_instance_id
+        public_ip   = data.aws_instance.qlever[0].public_ip
+      } : null
     } : null
 
     # The graph server (graph.tf), or null when there isn't one.

@@ -120,3 +120,8 @@ graph_data_volume_size_gb = 100
 enable_monitoring_server = true
 monitoring_hostname      = "status.test.brainkb.org"
 monitoring_instance_type = "t4g.small"
+
+# The QLever server (sensein/qlever_database, CloudFormation stack qlever-ec2 in
+# us-east-2), watched by the monitoring server: its API's health, and its host,
+# API and container metrics (2026-12-16).
+qlever_instance_id = "i-0b1a6d7f1503d4f0d"

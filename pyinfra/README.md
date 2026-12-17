@@ -360,6 +360,15 @@ What the deploy sets up, with nothing to click:
 | app server | The metrics agent (host, containers) and postgres-exporter (PostgreSQL statistics, with the backend's database login). User-management's settings gain the monitoring server's sign-in callback (`USERMANAGEMENT_CLI_RETURN_URLS`) and the audience `monitoring` (`USERMANAGEMENT_TOKEN_AUDIENCES`), added to what's already allowed |
 | graph server | The metrics agent, and every 15 minutes the graph's record count and the newest backup's age |
 
+It also watches the QLever server (`qlever_instance_id` in `sandbox.tfvars`, the sensein/qlever_database
+stack): its API's health, and its host, API and container metrics. That server is in another VPC, so the
+monitoring server has an Elastic IP and tofu opens QLever's metrics ports (9100-9102) to that address alone.
+
+The BrainKB services report their own requests per route at `/metrics` (the UI at `/api/metrics`, BrainKB and
+brainkb-ui branch `monitoring-metrics` until merged: `--data brainkb_branch=monitoring-metrics --data
+ui_branch=monitoring-metrics`). The load balancer answers 404 for those paths on every hostname; the
+monitoring server reaches the service ports directly.
+
 **Sign-in** is BrainKB's own (user-management, with Globus). BrainKB SuperAdmins become monitoring super
 admins and BrainKB Admins become admins; anyone else gets in only if an admin adds them on the admin page
 (`/manage` → People). Admins also add services there (any URL, optional metrics endpoints), choose which

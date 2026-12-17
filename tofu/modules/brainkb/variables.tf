@@ -200,6 +200,12 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "qlever_instance_id" {
+  description = "A QLever server outside this stack (sensein/qlever_database, its own CloudFormation stack) for the monitoring server to watch: its API health on port 80 (public), and its metrics on 9100-9102, which tofu opens on that server's security group to the monitoring server's Elastic IP alone. Null: not watched."
+  type        = string
+  default     = null
+}
+
 variable "graph_engine" {
   description = "The graph database on the graph server: \"oxigraph\" or \"qlever\". Both answer the backend the same way (an nginx with the same login and Oxigraph's /query, /update and /store), so the backend needs no change. Each keeps its own data on the graph volume, so switching back finds the other's data as it was. Changing it changes nothing in AWS; the next pyinfra deploy of the graph server switches (pyinfra/README.md, \"Graph server\")."
   type        = string

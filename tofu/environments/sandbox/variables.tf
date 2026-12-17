@@ -76,6 +76,12 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "qlever_instance_id" {
+  description = "A QLever server outside this stack for the monitoring server to watch — see the brainkb module's qlever_instance_id. Set in sandbox.tfvars."
+  type        = string
+  default     = null
+}
+
 variable "graph_engine" {
   description = "The graph database on the graph server: \"oxigraph\" or \"qlever\" — see the brainkb module's graph_engine. Set in sandbox.tfvars."
   type        = string
