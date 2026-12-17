@@ -89,3 +89,20 @@ enable_fsx = false
 # The S3 bucket for nightly graph backups, independent of FSx (2026-12-11:
 # backups go straight to S3).
 enable_data_bucket = true
+
+# The graph database on a server of its own (decided 2026-12-15): Oxigraph
+# now, QLever on another server later, to compare them. The graph is on its
+# own EBS volume, which tofu won't delete (prevent_destroy). Rollout order:
+# pyinfra/README.md, "Graph server".
+enable_graph_server = true
+
+# 16 GB on Graviton (2026-12-16; was t3.medium, 4 GB): Oxigraph is fastest
+# when the store fits in memory, and the deploy gives it all but 3 GB.
+# r8g.large is about $86/month in us-east-2, r7i.large (Intel) about $97.
+# Between two Graviton types, or two Intel types, a change is in place (a few
+# minutes down); between Intel and Graviton tofu replaces the server and
+# attaches the same data volume to the new one.
+graph_instance_type = "r8g.large"
+
+# Room for a restore next to the live store, and for larger test data.
+graph_data_volume_size_gb = 100

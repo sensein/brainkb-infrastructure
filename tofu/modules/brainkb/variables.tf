@@ -193,3 +193,39 @@ variable "data_bucket_name" {
   type        = string
   default     = null
 }
+
+variable "enable_graph_server" {
+  description = "If true, run the graph database (Oxigraph and its nginx) on a server of its own (graph.tf), reachable only from the app server. The nightly backups then come from that server."
+  type        = bool
+  default     = false
+}
+
+variable "graph_instance_type" {
+  description = "EC2 instance type for the graph server."
+  type        = string
+  default     = "t3.medium"
+}
+
+variable "graph_ami_id" {
+  description = "Image for the graph server. Null: the latest Ubuntu 22.04 for the instance type's architecture (Graviton types get arm64). Changing it on a running server does nothing (ignore_changes)."
+  type        = string
+  default     = null
+}
+
+variable "graph_root_volume_size_gb" {
+  description = "Root EBS volume of the graph server in GB (OS and Docker images; the graph has its own volume)."
+  type        = number
+  default     = 30
+}
+
+variable "graph_data_volume_size_gb" {
+  description = "EBS volume for the graph store in GB. Growing it is an in-place change (AWS allows one change per volume every 6 hours, and no shrinking); the next deploy grows the filesystem."
+  type        = number
+  default     = 30
+}
+
+variable "graph_port" {
+  description = "Port of Oxigraph's nginx on the graph server, open to the app server only."
+  type        = number
+  default     = 7878
+}

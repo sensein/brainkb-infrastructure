@@ -28,6 +28,10 @@ module "brainkb" {
 
   create_app_dns_records = var.create_app_dns_records
 
+  enable_graph_server       = var.enable_graph_server
+  graph_instance_type       = var.graph_instance_type
+  graph_data_volume_size_gb = var.graph_data_volume_size_gb
+
   enable_data_bucket = var.enable_data_bucket
   enable_fsx         = var.enable_fsx
   # PERSISTENT_2: the FSx <-> S3 data repository association needs it.
