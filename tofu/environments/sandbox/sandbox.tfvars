@@ -125,3 +125,7 @@ monitoring_instance_type = "t4g.small"
 # us-east-2), watched by the monitoring server: its API's health, and its host,
 # API and container metrics (2026-12-16).
 qlever_instance_id = "i-0b1a6d7f1503d4f0d"
+
+# The sandbox's BrainKB MCP server (sensein/brainkb_mcp), deployed outside this
+# stack; the monitoring server checks <url>/healthz.
+mcp_url = "https://mcp.sandbox.brainkb.org"
