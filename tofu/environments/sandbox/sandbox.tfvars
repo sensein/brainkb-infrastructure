@@ -119,5 +119,4 @@ monitoring_instance_name = "test-sandbox-monitoring"
 # The QLever server (sensein/qlever_database, CloudFormation stack qlever-ec2 in
 # us-east-2), watched by the monitoring server: its API's health, and its host,
 # API and container metrics (2026-12-16).
-# API and container metrics.
-qlever_instance_id = "i-0b1a6d7f1503d4f0d"
+qlever_instance_id = "i-0293f94f82fab22c6"
