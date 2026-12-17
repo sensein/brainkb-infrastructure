@@ -94,6 +94,9 @@ enable_data_bucket = true
 # now, QLever on another server later, to compare them. The graph is on its
 # own EBS volume, which tofu won't delete (prevent_destroy). Rollout order:
 # pyinfra/README.md, "Graph server".
+# The servers' instance names (labels only; 2026-12-17): brainkb-test-app, -graph, -monitoring.
+instance_name_prefix = "brainkb-test"
+
 enable_graph_server = true
 
 # 16 GB on Graviton (2026-12-16; was t3.medium, 4 GB): Oxigraph is fastest
@@ -114,7 +117,6 @@ graph_data_volume_size_gb = 100
 enable_monitoring_server = true
 monitoring_hostname      = "status.test.brainkb.org"
 monitoring_instance_type = "t4g.small"
-monitoring_instance_name = "test-sandbox-monitoring"
 
 # The QLever server (sensein/qlever_database, CloudFormation stack qlever-ec2 in
 # us-east-2), watched by the monitoring server: its API's health, and its host,

@@ -70,6 +70,12 @@ variable "enable_fsx" {
   default     = false
 }
 
+variable "instance_name_prefix" {
+  description = "Names of the servers' instances: <prefix>-app, -graph, -monitoring (see the brainkb module). Set in test.tfvars."
+  type        = string
+  default     = null
+}
+
 variable "enable_graph_server" {
   description = "If true, the graph database runs on a server of its own — see the brainkb module's enable_graph_server. Set in test.tfvars."
   type        = bool

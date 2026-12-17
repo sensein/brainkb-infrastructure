@@ -35,6 +35,7 @@ module "brainkb" {
 
   create_app_dns_records = var.create_app_dns_records
 
+  instance_name_prefix      = var.instance_name_prefix
   enable_graph_server       = var.enable_graph_server
   qlever_instance_id        = var.qlever_instance_id
   mcp_url                   = var.mcp_url

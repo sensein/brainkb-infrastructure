@@ -61,6 +61,9 @@ enable_data_bucket = true
 
 # The graph database (Oxigraph 0.5.13) on a server of its own, on its own EBS volume that tofu won't
 # delete (prevent_destroy). 16 GB on Graviton, as on test.
+# The servers' instance names (labels only): brainkb-sandbox-app, -graph, -monitoring.
+instance_name_prefix = "brainkb-sandbox"
+
 enable_graph_server       = true
 graph_instance_type       = "r8g.large"
 graph_data_volume_size_gb = 100
