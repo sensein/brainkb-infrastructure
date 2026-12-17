@@ -1,7 +1,14 @@
+# sandbox.brainkb.org (2026-12-17): a stable copy of test as of infra #29, #31 and #32, for building
+# ingestion on a setup known to work, while test moves on (QLever). It replaced the old hand-built
+# sandbox (sandbox-alb), whose DNS names it took over.
+#
+# "sandbox2" in AWS names (brainkb-sandbox2-*), its state key and its SSM path (/brainkb/sandbox2):
+# "sandbox" is still taken by test's resources (tofu/environments/test), which can't be renamed
+# without replacing them.
 module "brainkb" {
   source = "../../modules/brainkb"
 
-  environment       = "sandbox"
+  environment       = "sandbox2"
   vpc_id            = var.vpc_id
   subnet_ids        = var.subnet_ids
   instance_type     = var.instance_type

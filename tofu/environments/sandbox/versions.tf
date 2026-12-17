@@ -19,7 +19,7 @@ provider "aws" {
   default_tags {
     tags = {
       Project     = "brainkb"
-      Environment = "sandbox"
+      Environment = "sandbox2"
       ManagedBy   = "opentofu"
     }
   }
