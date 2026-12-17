@@ -29,7 +29,11 @@ INFRA_DIR = f"{WORKSPACE}/brainkb-infrastructure"
 BACKEND_DIR = f"{WORKSPACE}/BrainKB"
 UI_DIR = f"{WORKSPACE}/brainkb-ui"
 
+MONITOR_DIR = f"{WORKSPACE}/monitor-braibkb-services"
+
 INFRA_URL = "https://github.com/sensein/brainkb-infrastructure.git"
+# Prometheus + Grafana stack and the metrics agent (monitoring.py, install_monitoring_agent).
+MONITOR_URL = "https://github.com/sensein/monitor-braibkb-services.git"
 BACKEND_URL = "https://github.com/sensein/BrainKB.git"
 UI_URL = "https://github.com/sensein/brainkb-ui.git"
 
@@ -310,6 +314,106 @@ echo "$(date -Is) wrote $dest ($(stat -c %s "$tmp") bytes)"
             "17 3 * * * root /usr/local/bin/brainkb-graph-backup >> /var/log/brainkb-graph-backup.log 2>&1\n"
         ),
         dest=BACKUP_CRON,
+        mode="644",
+        _sudo=True,
+    )
+
+
+# ---- Data volumes -------------------------------------------------------------
+
+def mount_data_volume(volume_id, mount_point, label):
+    """Format an attached EBS volume if it's new, and mount it (fstab by UUID, nofail). A re-run, or a new
+    server attached to the old volume, keeps the data. The same steps graph.py takes for the graph store."""
+    device = f"/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_{volume_id.replace('-', '')}"
+    server.shell(
+        name=f"Format the data volume if it's new, and mount it at {mount_point}",
+        commands=[
+            f"for i in $(seq 1 30); do [ -e {device} ] && break; sleep 2; done; "
+            f"[ -e {device} ] || {{ echo 'Data volume {volume_id} is not attached ({device} missing).' >&2; exit 1; }}",
+            f"blkid {device} >/dev/null || mkfs.ext4 -q -L {label} {device}",
+            f"mkdir -p {mount_point}",
+            f"uuid=$(blkid -s UUID -o value {device}); "
+            f"grep -q \"UUID=$uuid \" /etc/fstab || echo \"UUID=$uuid {mount_point} ext4 defaults,nofail 0 2\" >> /etc/fstab",
+            f"findmnt -n {mount_point} >/dev/null || mount {mount_point}",
+            f"resize2fs {device}",
+        ],
+        _sudo=True,
+    )
+
+
+# ---- Metrics agent (when there's a monitoring server) -------------------------
+# node-exporter (host, :9100), cAdvisor (containers, :9102) and, on the app server, postgres-exporter
+# (:9187), from sensein/monitor-braibkb-services/agent. The security groups open these ports to the
+# monitoring server only (tofu monitoring.tf). Textfile metrics (brainkb_*.prom) go in TEXTFILE_DIR.
+
+TEXTFILE_DIR = "/var/lib/node-exporter/textfile"
+
+
+def monitor_ref():
+    return host.data.get("monitoring_ref", "main")
+
+
+def install_monitoring_agent(postgres=None):
+    """postgres: dict(user, password) to also run postgres-exporter on the sandbox's Docker network."""
+    check_out([(MONITOR_URL, MONITOR_DIR, monitor_ref())])
+    env = [f"TEXTFILE_DIR={TEXTFILE_DIR}"]
+    profiles = []
+    if postgres:
+        profiles.append("--profile postgres")
+        env += [
+            f"PG_EXPORTER_NETWORK={DOCKER_NETWORK}",
+            "PG_EXPORTER_HOST=postgres:5432",
+            f"PG_EXPORTER_USER={postgres['user']}",
+            f"PG_EXPORTER_PASSWORD={postgres['password']}",
+        ]
+    files.put(
+        name="Write the metrics agent's .env",
+        src=io.StringIO("# Written by pyinfra.\n" + "\n".join(env) + "\n"),
+        dest=f"{MONITOR_DIR}/agent/.env",
+        mode="600",
+    )
+    server.shell(
+        name="Start the metrics agent",
+        commands=[
+            f"mkdir -p {TEXTFILE_DIR}",
+            f"cd {MONITOR_DIR}/agent && docker compose {' '.join(profiles)} up -d --remove-orphans",
+        ],
+        _sudo=True,
+    )
+
+
+def install_graph_metrics():
+    """Every 15 minutes, the graph store's record count and the newest backup's age, as textfile metrics
+    (brainkb_graph_records, brainkb_backup_age_hours) for the dashboards' Databases row."""
+    script = f"""#!/usr/bin/env bash
+# Graph store metrics for node-exporter's textfile collector. Written by pyinfra.
+set -uo pipefail
+out={TEXTFILE_DIR}/brainkb_graph.prom
+n=$(brainkb-graph-count 2>/dev/null) || exit 0
+{{
+  echo "# TYPE brainkb_graph_records gauge"
+  echo "brainkb_graph_records $n"
+  last=$(grep -oE '^[0-9T:+-]+ wrote' /var/log/brainkb-graph-backup.log 2>/dev/null | tail -1 | cut -d' ' -f1)
+  if [ -n "$last" ]; then
+    echo "# TYPE brainkb_backup_age_hours gauge"
+    echo "brainkb_backup_age_hours $(( ($(date +%s) - $(date -d "$last" +%s)) / 3600 ))"
+  fi
+}} > "$out.tmp" && mv "$out.tmp" "$out"
+"""
+    files.put(
+        name="Install the graph metrics script",
+        src=io.StringIO(script),
+        dest="/usr/local/bin/brainkb-graph-metrics",
+        mode="755",
+        _sudo=True,
+    )
+    files.put(
+        name="Write graph metrics every 15 minutes",
+        src=io.StringIO(
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"
+            "*/15 * * * * root /usr/local/bin/brainkb-graph-metrics\n"
+        ),
+        dest="/etc/cron.d/brainkb-graph-metrics",
         mode="644",
         _sudo=True,
     )

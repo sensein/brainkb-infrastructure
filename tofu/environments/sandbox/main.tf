@@ -32,6 +32,10 @@ module "brainkb" {
   graph_instance_type       = var.graph_instance_type
   graph_data_volume_size_gb = var.graph_data_volume_size_gb
 
+  enable_monitoring_server = var.enable_monitoring_server
+  monitoring_hostname      = var.monitoring_hostname
+  monitoring_instance_type = var.monitoring_instance_type
+
   enable_data_bucket = var.enable_data_bucket
   enable_fsx         = var.enable_fsx
   # PERSISTENT_2: the FSx <-> S3 data repository association needs it.

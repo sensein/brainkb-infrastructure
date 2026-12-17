@@ -6,8 +6,8 @@ anywhere inside the repo, with AWS credentials for the account and tofu
 initialised in that directory.
 
 PyInfra treats every module-level list in this file as a host group, so
-everything except `sandbox` (the app server) and `graph` (the graph server)
-is prefixed with an underscore.
+everything except `sandbox` (the app server), `graph` (the graph server) and
+`monitoring` (the monitoring server) is prefixed with an underscore.
 """
 
 import json
@@ -44,6 +44,9 @@ _data_bucket_name = _outputs["pyinfra"]["value"].get("data_bucket_name")
 # The graph server (enable_graph_server); null when Oxigraph runs on the
 # app server.
 _graph = _outputs["pyinfra"]["value"].get("graph")
+# The monitoring server (enable_monitoring_server); null when there isn't one.
+_monitoring = _outputs["pyinfra"]["value"].get("monitoring")
+_app_private_ip = _outputs["pyinfra"]["value"].get("app_private_ip")
 
 _ssh_key = os.path.expanduser(os.environ.get("BRAINKB_SSH_KEY", "~/.ssh/id_ed25519"))
 # The ProxyCommand script inherits this to find the matching .pub.
@@ -57,6 +60,7 @@ _ssh_config.write_text("".join(
     f"  IdentityFile {_ssh_key}\n"
     f"  ProxyCommand {_HERE / 'ssh-via-ssm.sh'} %h %p\n"
     for instance_id in [_instance_id] + ([_graph["instance_id"]] if _graph else [])
+    + ([_monitoring["instance_id"]] if _monitoring else [])
 ))
 
 sandbox = [
@@ -72,6 +76,7 @@ sandbox = [
             "fsx_mount_name": _fsx_mount_name,
             "data_bucket_name": _data_bucket_name,
             "graph": _graph,
+            "monitoring": _monitoring,
         },
     )
 ]
@@ -88,6 +93,24 @@ graph = [
             "data_bucket_name": _data_bucket_name,
             "data_volume_id": _graph["data_volume_id"],
             "graph_port": _graph["port"],
+            "monitoring": _monitoring,
         },
     )
 ] if _graph else []
+
+# Empty when there's no monitoring server.
+monitoring = [
+    (
+        _monitoring["instance_id"],
+        {
+            "ssh_user": "ubuntu",
+            "ssh_key": _ssh_key,
+            "ssh_config_file": str(_ssh_config),
+            "repo_root": str(_REPO_ROOT),
+            "monitoring": _monitoring,
+            "app_hostname": _public_hostname,
+            "app_private_ip": _app_private_ip,
+            "graph": _graph,
+        },
+    )
+] if _monitoring else []

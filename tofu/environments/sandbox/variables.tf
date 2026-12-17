@@ -87,3 +87,21 @@ variable "graph_data_volume_size_gb" {
   type        = number
   default     = 30
 }
+
+variable "enable_monitoring_server" {
+  description = "If true, monitoring (Prometheus and Grafana) runs on a small server of its own — see the brainkb module's enable_monitoring_server. Set in sandbox.tfvars."
+  type        = bool
+  default     = false
+}
+
+variable "monitoring_hostname" {
+  description = "Hostname of the status page and Grafana. Set in sandbox.tfvars."
+  type        = string
+  default     = null
+}
+
+variable "monitoring_instance_type" {
+  description = "EC2 instance type for the monitoring server."
+  type        = string
+  default     = "t4g.small"
+}
