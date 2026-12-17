@@ -200,6 +200,12 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "mcp_url" {
+  description = "Base URL of this environment's BrainKB MCP server (sensein/brainkb_mcp, deployed outside this stack), for the monitoring server to check (GET <url>/healthz). Null: not checked."
+  type        = string
+  default     = null
+}
+
 variable "qlever_instance_id" {
   description = "A QLever server outside this stack (sensein/qlever_database, its own CloudFormation stack) for the monitoring server to watch: its API health on port 80 (public), and its metrics on 9100-9102, which tofu opens on that server's security group to the monitoring server's Elastic IP alone. Null: not watched."
   type        = string

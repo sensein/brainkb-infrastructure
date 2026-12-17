@@ -112,6 +112,8 @@ output "pyinfra" {
       public_path    = var.monitoring_public_path
       data_volume_id = aws_ebs_volume.monitoring_data[0].id
       public_ip      = aws_eip.monitoring[0].public_ip
+      # The MCP server it checks (mcp_url), or null.
+      mcp_url = var.mcp_url
       # The QLever server it watches (qlever_instance_id), or null.
       qlever = length(data.aws_instance.qlever) > 0 ? {
         instance_id = var.qlever_instance_id
