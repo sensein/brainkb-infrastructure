@@ -76,6 +76,12 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "graph_engine" {
+  description = "The graph database on the graph server: \"oxigraph\" or \"qlever\" — see the brainkb module's graph_engine. Set in sandbox.tfvars."
+  type        = string
+  default     = "oxigraph"
+}
+
 variable "graph_instance_type" {
   description = "EC2 instance type for the graph server."
   type        = string

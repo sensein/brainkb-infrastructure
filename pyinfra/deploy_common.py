@@ -45,6 +45,11 @@ BACKUP_PREFIX = "backups"
 # Container names, the same on whichever server runs Oxigraph, so the
 # scripts below work on both.
 OXIGRAPH_CONTAINER = "brainkb-oxigraph-sandbox"
+# QLever on the graph server (graph_engine = "qlever"), sandbox/graph/docker-compose.qlever.yml.
+QLEVER_CONTAINER = "brainkb-qlever-sandbox"
+GRAPH_ENGINES = ("oxigraph", "qlever")
+# Which engine holds the graph on this server, for brainkb-graph-count and brainkb-graph-export.
+GRAPH_ENGINE_FILE = "/etc/brainkb-graph-engine"
 DOCKER_NETWORK = "brainkb-sandbox-network"
 
 
@@ -255,31 +260,72 @@ def check_out(repos):
         server.shell(name=f"Check out {Path(path).name} at {label}", commands=commands)
 
 
-# `brainkb-graph-count` prints the store's record count (quads in the
-# default and named graphs). The data move and the backup checks use it.
+# `brainkb-graph-count` prints the store's record count (quads in the default
+# and named graphs); the data move, the backup checks and the metrics use it.
+# `brainkb-graph-export` writes the whole store to stdout as N-Quads; the
+# nightly backup and the copy between engines use it. Both ask whichever
+# engine GRAPH_ENGINE_FILE names (Oxigraph if it's missing), or the one given.
 GRAPH_COUNT_SCRIPT = f"""#!/usr/bin/env bash
-# Number of records in the sandbox's Oxigraph store. Written by pyinfra.
+# Number of records in the sandbox's graph store. Written by pyinfra.
+#   brainkb-graph-count [oxigraph|qlever|<oxigraph container>]
 set -euo pipefail
-docker run --rm --network {DOCKER_NETWORK} curlimages/curl:8.10.1 -sSf -X POST \\
-  -H 'Content-Type: application/sparql-query' -H 'Accept: application/sparql-results+json' \\
-  --data-binary 'SELECT (COUNT(*) AS ?n) WHERE {{ {{ ?s ?p ?o }} UNION {{ GRAPH ?g {{ ?s ?p ?o }} }} }}' \\
-  "http://${{1:-{OXIGRAPH_CONTAINER}}}:7878/query" | grep -oE '"value" *: *"[0-9]+"' | grep -oE '[0-9]+'
+engine="${{1:-$(cat {GRAPH_ENGINE_FILE} 2>/dev/null || echo oxigraph)}}"
+curl_() {{ docker run --rm --network {DOCKER_NETWORK} curlimages/curl:8.10.1 -sSf -X POST \\
+  -H 'Content-Type: application/sparql-query' -H 'Accept: application/sparql-results+json' "$@"; }}
+case "$engine" in
+  qlever)
+    # QLever's default graph is the union of all graphs; triples outside the named graphs are in
+    # its built-in default graph.
+    curl_ --data-binary 'SELECT (COUNT(*) AS ?n) WHERE {{ {{ GRAPH ?g {{ ?s ?p ?o }} }} UNION {{ GRAPH <http://qlever.cs.uni-freiburg.de/builtin-functions/default-graph> {{ ?s ?p ?o }} }} }}' \\
+      "http://{QLEVER_CONTAINER}:7001/" ;;
+  *)
+    [ "$engine" = oxigraph ] && engine={OXIGRAPH_CONTAINER}
+    curl_ --data-binary 'SELECT (COUNT(*) AS ?n) WHERE {{ {{ ?s ?p ?o }} UNION {{ GRAPH ?g {{ ?s ?p ?o }} }} }}' \\
+      "http://$engine:7878/query" ;;
+esac | grep -oE '"value" *: *"[0-9]+"' | grep -oE '[0-9]+'
+"""
+
+GRAPH_EXPORT_SCRIPT = f"""#!/usr/bin/env bash
+# The sandbox's whole graph store as N-Quads, on stdout. Written by pyinfra.
+#   brainkb-graph-export [oxigraph|qlever]
+set -euo pipefail
+engine="${{1:-$(cat {GRAPH_ENGINE_FILE} 2>/dev/null || echo oxigraph)}}"
+case "$engine" in
+  # Oxigraph serves GET /store from a consistent snapshot, without stopping.
+  oxigraph) docker run --rm --network {DOCKER_NETWORK} curlimages/curl:8.10.1 -sSf \\
+              -H 'Accept: application/n-quads' http://{OXIGRAPH_CONTAINER}:7878/store ;;
+  # sandbox/graph/qlever/export-nquads.sh, installed with the QLever setup (graph.py).
+  qlever) exec /usr/local/bin/brainkb-qlever-export ;;
+  *) echo "Unknown graph engine: $engine" >&2; exit 2 ;;
+esac
 """
 
 
-def install_graph_count():
+def install_graph_count(engine="oxigraph"):
+    """engine: the one holding the graph on this server (the app server: always Oxigraph)."""
+    if engine not in GRAPH_ENGINES:
+        raise SystemExit(f"Unknown graph engine {engine!r}: one of {', '.join(GRAPH_ENGINES)}.")
     files.put(
-        name="Install brainkb-graph-count",
-        src=io.StringIO(GRAPH_COUNT_SCRIPT),
-        dest="/usr/local/bin/brainkb-graph-count",
-        mode="755",
+        name=f"Record the graph engine ({engine})",
+        src=io.StringIO(engine + "\n"),
+        dest=GRAPH_ENGINE_FILE,
+        mode="644",
         _sudo=True,
     )
+    for name, script in (("brainkb-graph-count", GRAPH_COUNT_SCRIPT), ("brainkb-graph-export", GRAPH_EXPORT_SCRIPT)):
+        files.put(
+            name=f"Install {name}",
+            src=io.StringIO(script),
+            dest=f"/usr/local/bin/{name}",
+            mode="755",
+            _sudo=True,
+        )
 
 
 # ---- Nightly graph backup ---------------------------------------------------
-# A full export of the store (GET /store as gzipped N-Quads), which Oxigraph
-# serves from a consistent snapshot without stopping. It's written to a local
+# A full export of the store as gzipped N-Quads (brainkb-graph-export, from
+# whichever engine holds the graph), the same format for both engines, so
+# either can load the other's backups. It's written to a local
 # temp file first and uploaded to S3 only once complete, so a failed export
 # never replaces a good backup. The instance's IAM role may write and read
 # backups/ only. Runs on whichever server holds the graph.
@@ -295,8 +341,7 @@ export AWS_DEFAULT_REGION={AWS_REGION}
 dest="s3://{bucket}/{BACKUP_PREFIX}/graph-$(date -u +%Y-%m-%d).nq.gz"
 tmp="$(mktemp /var/tmp/graph-backup.XXXXXX)"
 trap 'rm -f "$tmp"' EXIT
-docker run --rm --network {DOCKER_NETWORK} curlimages/curl:8.10.1 -sSf \\
-  -H 'Accept: application/n-quads' http://{OXIGRAPH_CONTAINER}:7878/store | gzip -1 > "$tmp"
+brainkb-graph-export | gzip -1 > "$tmp"
 aws s3 cp --only-show-errors "$tmp" "$dest"
 echo "$(date -Is) wrote $dest ($(stat -c %s "$tmp") bytes)"
 """

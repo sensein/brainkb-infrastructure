@@ -1,0 +1,53 @@
+# nginx in front of QLever on the graph server (graph_engine = "qlever"). It answers like Oxigraph's
+# nginx, so the backend needs no change: the same login (GRAPH_USER/GRAPH_PASSWORD, the backend's
+# GRAPHDATABASE_USERNAME/PASSWORD) and Oxigraph's paths:
+#
+#   /query   SPARQL query (GET ?query=..., or POST)          -> QLever /
+#   /update  SPARQL update (POST)                            -> QLever /, with QLever's access token
+#   /store   Graph Store Protocol (?graph=<iri> or ?default) -> QLever /, with QLever's access token
+#
+# QLever's access token never leaves the server: nginx adds it to writes, after the login.
+# Written into place by the nginx image's template step (envsubst of GRAPH_* and QLEVER_* only).
+
+worker_processes auto;
+events { worker_connections 1024; }
+
+http {
+    # SPARQLWrapper adds format=json and output=json to GET queries; QLever only needs the query
+    # (the Accept header picks the format).
+    map $arg_query $qlever_query_args {
+        ""      "";
+        default "query=$arg_query";
+    }
+
+    server {
+        listen 7878;
+        client_max_body_size 0;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        proxy_request_buffering off;
+
+        auth_basic "BrainKB graph database";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+
+        location = /query {
+            proxy_set_header Authorization "";
+            proxy_pass http://qlever:7001/?$qlever_query_args;
+        }
+
+        location = /update {
+            limit_except POST { deny all; }
+            proxy_set_header Authorization "Bearer ${QLEVER_ACCESS_TOKEN}";
+            proxy_pass http://qlever:7001/;
+        }
+
+        location = /store {
+            proxy_set_header Authorization "Bearer ${QLEVER_ACCESS_TOKEN}";
+            proxy_pass http://qlever:7001/$is_args$args;
+        }
+
+        location / {
+            return 404;
+        }
+    }
+}

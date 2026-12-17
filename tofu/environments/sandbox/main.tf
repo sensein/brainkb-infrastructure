@@ -29,6 +29,7 @@ module "brainkb" {
   create_app_dns_records = var.create_app_dns_records
 
   enable_graph_server       = var.enable_graph_server
+  graph_engine              = var.graph_engine
   graph_instance_type       = var.graph_instance_type
   graph_data_volume_size_gb = var.graph_data_volume_size_gb
 

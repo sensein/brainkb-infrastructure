@@ -93,6 +93,8 @@ graph = [
             "data_bucket_name": _data_bucket_name,
             "data_volume_id": _graph["data_volume_id"],
             "graph_port": _graph["port"],
+            # tofu's graph_engine: "oxigraph" or "qlever" (older outputs: Oxigraph).
+            "graph_engine": _graph.get("engine") or "oxigraph",
             "monitoring": _monitoring,
         },
     )

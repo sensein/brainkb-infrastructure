@@ -74,8 +74,8 @@ SERVICES = [
 ]
 if GRAPH:
     SERVICES.append({
-        "id": "graph-database", "name": "Graph database", "description": "Oxigraph on the graph server",
-        # nginx in front of Oxigraph asks for a login (401): answering at all means it's up
+        "id": "graph-database", "name": "Graph database", "description": f"{'QLever' if GRAPH.get('engine') == 'qlever' else 'Oxigraph'} on the graph server",
+        # the nginx in front of the graph database asks for a login (401): answering at all means it's up
         "health_url": f"http://{GRAPH['private_ip']}:{GRAPH['port']}/query", "probe_module": "reachable",
         "public": True,
         "targets": {"node": f"{GRAPH['private_ip']}:9100", "containers": f"{GRAPH['private_ip']}:9102"},

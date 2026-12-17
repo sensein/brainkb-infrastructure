@@ -1,0 +1,68 @@
+# The sandbox's graph server with QLever instead of Oxigraph (graph_engine = "qlever" in tofu):
+# QLever and an nginx in front of it that answers like Oxigraph's nginx (qlever/nginx.conf.template),
+# so the backend keeps GRAPHDATABASE_TYPE=OXIGRAPH and its settings. Started by pyinfra/graph.py,
+# which writes .env next to this file. docker-compose.yml (Oxigraph) is the other choice; the two
+# keep their data in separate directories on the graph volume, so switching back finds Oxigraph's
+# store as it was.
+#
+# Only nginx is published, on the server's port 7878, which the security group opens to the app
+# server (and the monitoring server) alone.
+
+name: brainkb-graph-qlever
+
+services:
+  qlever:
+    # Pinned: the index format changes between QLever versions, so upgrade on purpose (pyinfra
+    # rebuilds nothing by itself). Override with QLEVER_IMAGE in .env (--data qlever_image=...).
+    image: ${QLEVER_IMAGE:-adfreiburg/qlever@sha256:a086a90c91fa3949650d25d7aaca49079ef12ffeca3332b6e6d174110ecdd7d1}
+    container_name: brainkb-qlever-sandbox
+    user: root
+    entrypoint: ["/bin/bash", "/start.sh"]
+    environment:
+      QLEVER_ACCESS_TOKEN: ${QLEVER_ACCESS_TOKEN:?QLEVER_ACCESS_TOKEN must be set in .env}
+      QLEVER_MEMORY: ${QLEVER_MEMORY:-8G}
+      QLEVER_CACHE: ${QLEVER_CACHE:-2G}
+      QLEVER_THREADS: ${QLEVER_THREADS:-2}
+    volumes:
+      - ${QLEVER_DATA_PATH:?QLEVER_DATA_PATH must be set in .env}:/index
+      - ./qlever/start.sh:/start.sh:ro
+    # Set by pyinfra/graph.py from the server's memory (all but 3 GB).
+    mem_limit: ${QLEVER_MEM_LIMIT:-3g}
+    ulimits:
+      nofile: 65536
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://localhost:7001/?query=ASK%7B%7D' >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10m
+    networks:
+      - brainkb-sandbox-network
+    restart: unless-stopped
+
+  qlever-nginx:
+    image: nginx:1.27
+    container_name: brainkb-qlever-nginx-sandbox
+    environment:
+      GRAPH_USER: ${GRAPH_USER:?GRAPH_USER must be set in .env}
+      GRAPH_PASSWORD: ${GRAPH_PASSWORD:?GRAPH_PASSWORD must be set in .env}
+      QLEVER_ACCESS_TOKEN: ${QLEVER_ACCESS_TOKEN}
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+    volumes:
+      - ./qlever/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
+    ports:
+      - "${GRAPH_PORT:-7878}:7878"
+    networks:
+      - brainkb-sandbox-network
+    depends_on:
+      - qlever
+    restart: unless-stopped
+    mem_limit: ${NGINX_MEM_LIMIT:-128m}
+    entrypoint: >
+      sh -c 'hash=$$(echo "$$GRAPH_PASSWORD" | openssl passwd -stdin -apr1) && [ -n "$$hash" ] &&
+      echo "$$GRAPH_USER:$$hash" > /etc/nginx/.htpasswd && chmod 644 /etc/nginx/.htpasswd &&
+      /docker-entrypoint.sh nginx -g "daemon off;"'
+
+networks:
+  brainkb-sandbox-network:
+    external: true
+    name: brainkb-sandbox-network

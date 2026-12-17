@@ -203,14 +203,15 @@ with a fresh graph.
 ## Graph server
 
 The graph database runs on a server of its own (decided 2026-12-15):
-Oxigraph now, QLever on another server later, so the two can be
-compared. `enable_graph_server = true` in `sandbox.tfvars` creates it
-(`tofu/modules/brainkb/graph.tf`):
+Oxigraph or QLever, chosen by `graph_engine` (see "Graph server: Oxigraph
+or QLever" below). `enable_graph_server = true` in `sandbox.tfvars` creates
+it (`tofu/modules/brainkb/graph.tf`):
 
 - a server with no public hostname, in the app server's network
   (`graph_instance_type`; r8g.large, 16 GB, since 2026-12-16);
 - an EBS volume of its own for the graph, mounted at `/data/oxigraph`
-  (the store is in `/data/oxigraph/store`). Tofu won't delete it
+  (Oxigraph's store in `/data/oxigraph/store`, QLever's index in
+  `/data/oxigraph/qlever`). Tofu won't delete it
   (`prevent_destroy`), so replacing the server keeps the data;
 - a security group that opens only port 7878, Oxigraph's nginx, and only
   to the app server. nginx asks for the backend's
@@ -288,6 +289,53 @@ in `sandbox.tfvars`):
      the record count it prints matches the one before.
   4. `pyinfra pyinfra/inventory.py pyinfra/deploy.py --limit sandbox`,
      to point the backend at the new IP.
+
+## Graph server: Oxigraph or QLever
+
+`graph_engine` in `sandbox.tfvars` picks the database on the graph server: `"oxigraph"` (the
+default) or `"qlever"` (added 2026-12-16). The backend doesn't change: with QLever, an nginx in front
+of it (`sandbox/graph/qlever/nginx.conf.template`) answers like Oxigraph's, with the same login and
+Oxigraph's paths:
+
+| Path | Oxigraph | QLever |
+|---|---|---|
+| `/query` | SPARQL query | QLever's `/` (only the query is passed on) |
+| `/update` | SPARQL update | QLever's `/`, nginx adds QLever's access token |
+| `/store?graph=` | Graph Store Protocol | QLever's `/`, nginx adds the token |
+
+QLever's access token is derived from the nginx login and never leaves the server. QLever keeps
+the backend's updates on disk (`--persist-updates`) and merges them into its index by itself as they
+grow (`--rebuild-index-strategy automatic:10000:1000000:0.1`). Tested locally with the backend's own
+calls (SPARQLWrapper queries and updates, Graph Store uploads with encoded and raw graph IRIs).
+
+Differences to know:
+
+- QLever's Graph Store accepts Turtle and N-Triples only; an upload of N-Quads, JSON-LD or RDF/XML
+  to `/store` gets 415 (SPARQL updates take anything).
+- QLever stores small integers as `xsd:int`, so `42` comes back as `"42"^^xsd:int`, not
+  `xsd:integer`.
+- The image is pinned in `sandbox/graph/docker-compose.qlever.yml`; `--data qlever_image=...`
+  tries another. A new QLever version may need the index rebuilt (`load_backup` from a backup).
+
+Backups, `brainkb-graph-count` and the metrics work the same with either engine:
+`brainkb-graph-export` writes N-Quads from whichever is in use (QLever's through
+`sandbox/graph/qlever/export-nquads.sh`), so either engine loads the other's backups.
+
+**Switching** (either way; both keep their data in separate directories on the volume):
+
+1. Set `graph_engine` in `sandbox.tfvars` and `tofu apply` (nothing changes in AWS, only the output
+   pyinfra reads).
+2. Deploy the graph server, copying the graph from the engine used until now (it must still be
+   running, or for Oxigraph, its store must be on the volume):
+
+       pyinfra pyinfra/inventory.py pyinfra/deploy.py --limit graph --data load_backup=oxigraph   # to QLever
+       pyinfra pyinfra/inventory.py pyinfra/deploy.py --limit graph --data load_backup=qlever     # back to Oxigraph
+
+   The copy is made first; then the old engine stops and the new one starts (a minute or so without
+   the graph). The new engine's directory must be empty, so switching back to an engine used before
+   needs `--data replace_graph=true`, which moves its old data aside (`<dir>.before-<time>`, same
+   volume; delete it once you're satisfied). `load_backup=latest` works too, from the nightly backup.
+3. Nothing to do on the app server: the address and the login are the same.
 
 ## Monitoring
 

@@ -195,9 +195,20 @@ variable "data_bucket_name" {
 }
 
 variable "enable_graph_server" {
-  description = "If true, run the graph database (Oxigraph and its nginx) on a server of its own (graph.tf), reachable only from the app server. The nightly backups then come from that server."
+  description = "If true, run the graph database (Oxigraph or QLever, see graph_engine, and its nginx) on a server of its own (graph.tf), reachable only from the app server. The nightly backups then come from that server."
   type        = bool
   default     = false
+}
+
+variable "graph_engine" {
+  description = "The graph database on the graph server: \"oxigraph\" or \"qlever\". Both answer the backend the same way (an nginx with the same login and Oxigraph's /query, /update and /store), so the backend needs no change. Each keeps its own data on the graph volume, so switching back finds the other's data as it was. Changing it changes nothing in AWS; the next pyinfra deploy of the graph server switches (pyinfra/README.md, \"Graph server\")."
+  type        = string
+  default     = "oxigraph"
+
+  validation {
+    condition     = contains(["oxigraph", "qlever"], var.graph_engine)
+    error_message = "graph_engine must be \"oxigraph\" or \"qlever\"."
+  }
 }
 
 variable "graph_instance_type" {
@@ -225,7 +236,7 @@ variable "graph_data_volume_size_gb" {
 }
 
 variable "graph_port" {
-  description = "Port of Oxigraph's nginx on the graph server, open to the app server only."
+  description = "Port of the graph database's nginx on the graph server, open to the app server only."
   type        = number
   default     = 7878
 }

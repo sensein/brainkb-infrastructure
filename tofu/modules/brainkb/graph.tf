@@ -1,8 +1,11 @@
-# A separate server for the graph database (decided 2026-12-15): Oxigraph
-# now, with QLever on a server of its own later, so the two can be compared
-# and the site can fall back to Oxigraph. Only the app server reaches it,
-# through Oxigraph's nginx (password-protected) on graph_port. No public
-# hostname and no load balancer; admin access is SSM, as for the app server.
+# A separate server for the graph database (decided 2026-12-15): Oxigraph or
+# QLever (graph_engine, 2026-12-16), so the two can be compared and the site
+# can fall back to Oxigraph. Only the app server reaches it, through the
+# engine's nginx (password-protected) on graph_port. No public hostname and
+# no load balancer; admin access is SSM, as for the app server. The engine
+# is pyinfra's business (pyinfra/graph.py): nothing here depends on it, and
+# the security group's description still names Oxigraph because changing it
+# would replace the group.
 
 locals {
   graph_name = "${local.name}-graph"
@@ -145,7 +148,8 @@ resource "aws_instance" "graph" {
 
 # The graph store's own disk, so it outlives the server: replacing the
 # instance (a new AMI, say) leaves the data where it is. PyInfra formats it
-# on first use and mounts it at /data/oxigraph.
+# on first use and mounts it at /data/oxigraph (Oxigraph's store in store/,
+# QLever's index in qlever/).
 resource "aws_ebs_volume" "graph_data" {
   count = var.enable_graph_server ? 1 : 0
 

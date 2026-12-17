@@ -90,11 +90,17 @@ enable_fsx = false
 # backups go straight to S3).
 enable_data_bucket = true
 
-# The graph database on a server of its own (decided 2026-12-15): Oxigraph
-# now, QLever on another server later, to compare them. The graph is on its
-# own EBS volume, which tofu won't delete (prevent_destroy). Rollout order:
-# pyinfra/README.md, "Graph server".
+# The graph database on a server of its own (decided 2026-12-15). The graph
+# is on its own EBS volume, which tofu won't delete (prevent_destroy).
+# Rollout order: pyinfra/README.md, "Graph server".
 enable_graph_server = true
+
+# Which database the graph server runs: "oxigraph" or "qlever" (2026-12-16).
+# The backend talks to both the same way. Switching: change this, `tofu
+# apply` (changes nothing in AWS, only the output pyinfra reads), then deploy
+# the graph server with --data load_backup=<the other engine> to copy the
+# graph across. pyinfra/README.md, "Graph server: Oxigraph or QLever".
+graph_engine = "oxigraph"
 
 # 16 GB on Graviton (2026-12-16; was t3.medium, 4 GB): Oxigraph is fastest
 # when the store fits in memory, and the deploy gives it all but 3 GB.
