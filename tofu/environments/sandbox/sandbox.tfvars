@@ -106,3 +106,11 @@ graph_instance_type = "r8g.large"
 
 # Room for a restore next to the live store, and for larger test data.
 graph_data_volume_size_gb = 100
+
+# Monitoring on a small server of its own (2026-12-16): Prometheus and Grafana from
+# sensein/monitor-braibkb-services, set up by pyinfra/monitoring.py. Public status page and, after BrainKB
+# sign-in, Grafana at this hostname (its own certificate on the ALB). t4g.small (2 GB, Graviton) is about
+# $12/month; the 20 GB data volume holds 90 days of history.
+enable_monitoring_server = true
+monitoring_hostname      = "status.test.brainkb.org"
+monitoring_instance_type = "t4g.small"

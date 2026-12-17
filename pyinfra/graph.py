@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(host.data.repo_root) / "pyinfra"))
 from deploy_common import (  # noqa: E402
     BACKEND_DIR, BACKEND_URL, BACKUP_PREFIX, INFRA_DIR, INFRA_URL, OXIGRAPH_CONTAINER,
     check_out, graph_credentials, host_basics, install_backup, install_graph_count,
-    local_commit,
+    install_graph_metrics, install_monitoring_agent, local_commit,
 )
 
 DATA_BUCKET = host.data.get("data_bucket_name")
@@ -164,3 +164,11 @@ server.shell(
 
 if DATA_BUCKET:
     install_backup(DATA_BUCKET)
+
+# ---- Metrics for the monitoring server -------------------------------------
+# Only with a monitoring server (enable_monitoring_server in tofu): host and container metrics, and the
+# graph's record count and backup age.
+
+if host.data.get("monitoring"):
+    install_monitoring_agent()
+    install_graph_metrics()
