@@ -1,6 +1,6 @@
-# sandbox.brainkb.org (2026-12-17): a stable copy of test as of infra #29, #31 and #32, for building
-# ingestion on a setup known to work, while test moves on (QLever). It replaced the old hand-built
-# sandbox (sandbox-alb), whose DNS names it took over.
+# sandbox.brainkb.org (2026-12-17): the same setup as test (tofu/environments/test) as of infra #29,
+# #31 and #32, as an environment of its own. It replaced the old hand-built sandbox (sandbox-alb), whose
+# DNS names it took over.
 #
 # "sandbox2" in AWS names (brainkb-sandbox2-*), its state key and its SSM path (/brainkb/sandbox2):
 # "sandbox" is still taken by test's resources (tofu/environments/test), which can't be renamed

@@ -1,6 +1,5 @@
-# sandbox.brainkb.org (2026-12-17): a stable copy of test (tofu/environments/test) as of infra #29, #31
-# and #32, for building ingestion on a setup known to work. Committed to git: no secrets or personal
-# operator IPs.
+# sandbox.brainkb.org (2026-12-17): the same setup as test (tofu/environments/test) as of infra #29, #31
+# and #32. Committed to git: no secrets or personal operator IPs.
 
 region = "us-east-2"
 

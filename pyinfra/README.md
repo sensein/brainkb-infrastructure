@@ -14,8 +14,8 @@ sets up what runs on it.
 
 | `BRAINKB_ENV` | Hostnames | tofu | Secrets in SSM |
 |---|---|---|---|
-| `sandbox` | `sandbox.brainkb.org` (stable copy, for ingestion work) | `tofu/environments/sandbox` | `/brainkb/sandbox2/...` |
-| `test` | `test.brainkb.org` (where new things are tried, e.g. QLever) | `tofu/environments/test` | `/brainkb/sandbox/...` |
+| `sandbox` | `sandbox.brainkb.org` | `tofu/environments/sandbox` | `/brainkb/sandbox2/...` |
+| `test` | `test.brainkb.org` | `tofu/environments/test` | `/brainkb/sandbox/...` |
 
     export AWS_PROFILE=sensein-sso BRAINKB_ENV=sandbox
     pyinfra pyinfra/inventory.py pyinfra/deploy.py --limit sandbox   # app server
