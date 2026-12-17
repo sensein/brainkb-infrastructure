@@ -176,7 +176,7 @@ resource "aws_instance" "monitoring" {
     encrypted   = true
   }
 
-  tags = merge(local.tags, { Name = local.monitoring_name })
+  tags = merge(local.tags, { Name = coalesce(var.monitoring_instance_name, local.monitoring_name) })
 
   lifecycle {
     # As for the app server (compute.tf): keep the image it was launched with.

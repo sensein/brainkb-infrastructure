@@ -141,3 +141,9 @@ variable "monitoring_instance_type" {
   type        = string
   default     = "t4g.small"
 }
+
+variable "monitoring_instance_name" {
+  description = "Name tag of the monitoring server's instance — see the brainkb module's monitoring_instance_name. Set in sandbox.tfvars."
+  type        = string
+  default     = null
+}

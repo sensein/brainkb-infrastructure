@@ -325,6 +325,12 @@ variable "monitoring_port" {
   default     = 3000
 }
 
+variable "monitoring_instance_name" {
+  description = "Name tag of the monitoring server's EC2 instance; null: <name>-monitoring, like its other resources."
+  type        = string
+  default     = null
+}
+
 variable "monitoring_public_path" {
   description = "Where the ALB sends visitors of the monitoring hostname's / without a Grafana session: the shared status dashboard. The token is stack/grafana/public.json in sensein/monitor-braibkb-services."
   type        = string
