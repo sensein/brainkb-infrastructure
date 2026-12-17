@@ -107,15 +107,17 @@ graph_instance_type = "r8g.large"
 # Room for a restore next to the live store, and for larger test data.
 graph_data_volume_size_gb = 100
 
-# Monitoring on a small server of its own (2026-12-16): Prometheus and Grafana from
-# sensein/monitor-braibkb-services, set up by pyinfra/monitoring.py. Public status page and, after BrainKB
-# sign-in, Grafana at this hostname (its own certificate on the ALB). t4g.small (2 GB, Graviton) is about
-# $12/month; the 20 GB data volume holds 90 days of history.
+# test.brainkb.org's own monitoring server (2026-12-16): Prometheus and Grafana from
+# sensein/monitor-braibkb-services, set up by pyinfra/monitoring.py, at status.test.brainkb.org (its own
+# certificate on this ALB). Separate from production's status.brainkb.org (brainkb-monitoring), which
+# watches production only. t4g.small (2 GB, Graviton) is about $12/month; the 20 GB data volume holds 90 days.
 enable_monitoring_server = true
 monitoring_hostname      = "status.test.brainkb.org"
 monitoring_instance_type = "t4g.small"
+monitoring_instance_name = "test-sandbox-monitoring"
 
 # The QLever server (sensein/qlever_database, CloudFormation stack qlever-ec2 in
 # us-east-2), watched by the monitoring server: its API's health, and its host,
 # API and container metrics (2026-12-16).
+# API and container metrics.
 qlever_instance_id = "i-0b1a6d7f1503d4f0d"
