@@ -41,6 +41,7 @@ jobs:
         dir:
           - tofu/modules/brainkb
           - tofu/environments/sandbox
+          - tofu/environments/test
           - tofu/environments/production
     steps:
       - uses: actions/checkout@v4

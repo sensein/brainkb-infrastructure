@@ -176,7 +176,7 @@ resource "aws_instance" "monitoring" {
     encrypted   = true
   }
 
-  tags = merge(local.tags, { Name = coalesce(var.monitoring_instance_name, local.monitoring_name) })
+  tags = merge(local.tags, { Name = coalesce(var.monitoring_instance_name, var.instance_name_prefix != null ? "${var.instance_name_prefix}-monitoring" : local.monitoring_name) })
 
   lifecycle {
     # As for the app server (compute.tf): keep the image it was launched with.
@@ -380,8 +380,11 @@ resource "aws_route53_record" "monitoring" {
 # server's Elastic IP may open. The rule is tofu's own, next to the ones that server's CloudFormation
 # stack manages, which leaves it alone.
 
+# A fixed address only for the QLever server outside this stack, whose security group lets this address in.
+# Without one (qlever_instance_id null) the server keeps the subnet's ordinary public IP: the account's
+# Elastic IPs are limited (5 by default, at the limit on 2026-12-17).
 resource "aws_eip" "monitoring" {
-  count = var.enable_monitoring_server ? 1 : 0
+  count = length(data.aws_instance.qlever)
 
   domain   = "vpc"
   instance = aws_instance.monitoring[0].id

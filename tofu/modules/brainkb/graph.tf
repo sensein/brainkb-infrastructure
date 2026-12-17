@@ -134,7 +134,7 @@ resource "aws_instance" "graph" {
     encrypted   = true
   }
 
-  tags = merge(local.tags, { Name = local.graph_name })
+  tags = merge(local.tags, { Name = var.instance_name_prefix != null ? "${var.instance_name_prefix}-graph" : local.graph_name })
 
   lifecycle {
     # As for the app server (compute.tf): keep the image it was launched with.

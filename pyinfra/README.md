@@ -7,8 +7,23 @@ With a graph server (`enable_graph_server` in tofu), it also sets up
 Oxigraph and its nginx there (see "Graph server"), and with a monitoring
 server (`enable_monitoring_server`), Prometheus and Grafana (see
 "Monitoring").
-OpenTofu builds the server (`../tofu/environments/sandbox/`); PyInfra
+OpenTofu builds the server (`../tofu/environments/<environment>/`); PyInfra
 sets up what runs on it.
+
+**Two environments** (2026-12-17). `BRAINKB_ENV` picks one, and is required:
+
+| `BRAINKB_ENV` | Hostnames | tofu | Secrets in SSM |
+|---|---|---|---|
+| `sandbox` | `sandbox.brainkb.org` | `tofu/environments/sandbox` | `/brainkb/sandbox2/...` |
+| `test` | `test.brainkb.org` | `tofu/environments/test` | `/brainkb/sandbox/...` |
+
+    export AWS_PROFILE=sensein-sso BRAINKB_ENV=sandbox
+    pyinfra pyinfra/inventory.py pyinfra/deploy.py --limit sandbox   # app server
+    pyinfra pyinfra/inventory.py pyinfra/deploy.py --limit graph     # graph server
+
+`--limit sandbox` means the app server in either environment. test keeps "sandbox" in its AWS names,
+state key and SSM path, since renaming them would replace its resources; the sandbox's are "sandbox2".
+`push-secrets.py --prefix /brainkb/sandbox2 ...` writes the sandbox's secrets.
 
 It's safe to re-run. Each step skips what's already in place, so the same
 command deploys new code, and also rebuilds a fresh instance from nothing.
@@ -64,7 +79,7 @@ command deploys new code, and also rebuilds a fresh instance from nothing.
 
 3. OpenTofu initialised for the sandbox, so `tofu output` works:
 
-       (cd tofu/environments/sandbox && tofu init -backend-config=backend.hcl)
+       (cd tofu/environments/$BRAINKB_ENV && tofu init -backend-config=backend.hcl)
 
 4. An SSH key pair. Any key works; it's only used for the session (see
    below). If you don't have `~/.ssh/id_ed25519`:
@@ -480,12 +495,12 @@ so it exists only after one `pyinfra pyinfra/inventory.py ...` run. Plain
 port 22. With the file, and `AWS_PROFILE` set, you can use it for a
 normal shell too:
 
-    ssh -F pyinfra/.ssh_config "$(cd tofu/environments/sandbox && tofu output -raw instance_id)"
+    ssh -F pyinfra/.ssh_config "$(cd tofu/environments/$BRAINKB_ENV && tofu output -raw instance_id)"
 
 Without the repo set up, a shell needs only the AWS CLI, the plugin and
 the profile:
 
-    aws ssm start-session --profile sensein-sso --region us-east-2 --target "$(cd tofu/environments/sandbox && tofu output -raw instance_id)"
+    aws ssm start-session --profile sensein-sso --region us-east-2 --target "$(cd tofu/environments/$BRAINKB_ENV && tofu output -raw instance_id)"
 
 (or the instance ID, `i-008a0c667a85dd0f4` today), then `sudo su - ubuntu`.
 The console's **Session Manager** tab works too; its **EC2 Instance

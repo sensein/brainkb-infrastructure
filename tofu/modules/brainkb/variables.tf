@@ -314,6 +314,12 @@ variable "monitoring_port" {
   default     = 3000
 }
 
+variable "instance_name_prefix" {
+  description = "Names the servers' EC2 instances (Name tag) <prefix>-app, <prefix>-graph and <prefix>-monitoring. A label only: changing it changes nothing else. Null: the names of their other resources (<name>, <name>-graph, <name>-monitoring)."
+  type        = string
+  default     = null
+}
+
 variable "monitoring_instance_name" {
   description = "Name tag of the monitoring server's EC2 instance; null: <name>-monitoring, like its other resources."
   type        = string

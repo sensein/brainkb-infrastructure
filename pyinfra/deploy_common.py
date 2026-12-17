@@ -20,7 +20,7 @@ SECRETS = REPO_ROOT / "pyinfra" / "secrets"
 # Secrets live in SSM Parameter Store under this prefix, one SecureString
 # per key: /brainkb/sandbox/backend/<KEY> and /brainkb/sandbox/ui/<KEY>.
 # --data secrets_source=local reads pyinfra/secrets/*.env instead.
-SSM_PREFIX = host.data.get("ssm_prefix", "/brainkb/sandbox")
+SSM_PREFIX = host.data.ssm_prefix  # from the inventory, per environment (BRAINKB_ENV)
 SECRETS_SOURCE = host.data.get("secrets_source", "ssm")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-2")
 

@@ -17,7 +17,7 @@ resource "aws_instance" "app" {
     encrypted   = true
   }
 
-  tags = merge(local.tags, { Name = local.name })
+  tags = merge(local.tags, { Name = var.instance_name_prefix != null ? "${var.instance_name_prefix}-app" : local.name })
 
   lifecycle {
     # local.ami_id tracks Canonical's latest image, so it changes

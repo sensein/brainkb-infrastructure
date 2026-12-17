@@ -1,13 +1,20 @@
-"""PyInfra inventory for the OpenTofu-managed sandbox.
+"""PyInfra inventory for the OpenTofu-managed environments.
 
-The host comes from `tofu output` in tofu/environments/sandbox, so this
-always targets whatever instance tofu currently manages. Run pyinfra from
+BRAINKB_ENV picks the environment, and is required so a deploy never goes to
+the wrong one by default:
+
+    BRAINKB_ENV=sandbox   sandbox.brainkb.org (tofu/environments/sandbox)
+    BRAINKB_ENV=test      test.brainkb.org    (tofu/environments/test)
+
+The hosts come from `tofu output` in that environment's directory, so this
+always targets whatever instances tofu currently manages. Run pyinfra from
 anywhere inside the repo, with AWS credentials for the account and tofu
 initialised in that directory.
 
 PyInfra treats every module-level list in this file as a host group, so
-everything except `sandbox` (the app server), `graph` (the graph server) and
-`monitoring` (the monitoring server) is prefixed with an underscore.
+everything except `sandbox` (the app server, in either environment), `graph`
+(the graph server) and `monitoring` (the monitoring server) is prefixed with
+an underscore.
 """
 
 import json
@@ -25,17 +32,31 @@ _REPO_ROOT = Path(
 )
 _HERE = _REPO_ROOT / "pyinfra"
 
+# Each environment: its tofu directory and its secrets in SSM. test keeps "sandbox" in its SSM path, as in
+# its AWS names (renaming them would replace the resources); the sandbox's are "sandbox2".
+_ENVIRONMENTS = {
+    "sandbox": {"tofu_dir": "sandbox", "ssm_prefix": "/brainkb/sandbox2"},
+    "test": {"tofu_dir": "test", "ssm_prefix": "/brainkb/sandbox"},
+}
+_env_name = os.environ.get("BRAINKB_ENV", "")
+if _env_name not in _ENVIRONMENTS:
+    raise SystemExit(
+        f"Set BRAINKB_ENV to the environment to deploy: {' or '.join(_ENVIRONMENTS)} "
+        f"(got {_env_name!r}). For example: BRAINKB_ENV=sandbox pyinfra pyinfra/inventory.py ..."
+    )
+_env = _ENVIRONMENTS[_env_name]
+
 _outputs = json.loads(
     subprocess.run(
         ["tofu", "output", "-json"],
-        cwd=_REPO_ROOT / "tofu" / "environments" / "sandbox",
+        cwd=_REPO_ROOT / "tofu" / "environments" / _env["tofu_dir"],
         check=True,
         capture_output=True,
         text=True,
     ).stdout
 )
 _instance_id = _outputs["instance_id"]["value"]
-_public_hostname = _outputs["app_hostnames"]["value"][0]  # test.brainkb.org
+_public_hostname = _outputs["app_hostnames"]["value"][0]  # sandbox.brainkb.org or test.brainkb.org
 # Both null when the sandbox runs without FSx (enable_fsx = false).
 _fsx_dns_name = _outputs["pyinfra"]["value"]["fsx_dns_name"]
 _fsx_mount_name = _outputs["pyinfra"]["value"]["fsx_mount_name"]
@@ -71,6 +92,8 @@ sandbox = [
             "ssh_key": _ssh_key,
             "ssh_config_file": str(_ssh_config),
             "repo_root": str(_REPO_ROOT),
+            "brainkb_env": _env_name,
+            "ssm_prefix": _env["ssm_prefix"],
             "public_hostname": _public_hostname,
             "fsx_dns_name": _fsx_dns_name,
             "fsx_mount_name": _fsx_mount_name,
@@ -94,6 +117,8 @@ graph = [
             "ssh_key": _ssh_key,
             "ssh_config_file": str(_ssh_config),
             "repo_root": str(_REPO_ROOT),
+            "brainkb_env": _env_name,
+            "ssm_prefix": _env["ssm_prefix"],
             "data_bucket_name": _data_bucket_name,
             "data_volume_id": _graph["data_volume_id"],
             "graph_port": _graph["port"],
@@ -111,6 +136,8 @@ monitoring = [
             "ssh_key": _ssh_key,
             "ssh_config_file": str(_ssh_config),
             "repo_root": str(_REPO_ROOT),
+            "brainkb_env": _env_name,
+            "ssm_prefix": _env["ssm_prefix"],
             "monitoring": _monitoring,
             "app_hostname": _public_hostname,
             "app_private_ip": _app_private_ip,
