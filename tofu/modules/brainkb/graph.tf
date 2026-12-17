@@ -75,6 +75,19 @@ resource "aws_vpc_security_group_ingress_rule" "graph_from_app" {
   tags                         = local.tags
 }
 
+# The graph database's nginx (its login still applies) from outside addresses, for testing (graph_allowed_cidrs).
+resource "aws_vpc_security_group_ingress_rule" "graph_from_cidrs" {
+  for_each = var.enable_graph_server ? toset(var.graph_allowed_cidrs) : toset([])
+
+  security_group_id = aws_security_group.graph[0].id
+  cidr_ipv4         = each.value
+  ip_protocol       = "tcp"
+  from_port         = var.graph_port
+  to_port           = var.graph_port
+  description       = "Graph database API for testing, from ${each.value}"
+  tags              = local.tags
+}
+
 resource "aws_vpc_security_group_egress_rule" "graph_egress_all" {
   count = var.enable_graph_server ? 1 : 0
 
@@ -137,7 +150,7 @@ resource "aws_instance" "graph" {
     encrypted   = true
   }
 
-  tags = merge(local.tags, { Name = local.graph_name })
+  tags = merge(local.tags, { Name = coalesce(var.graph_instance_name, local.graph_name) })
 
   lifecycle {
     # As for the app server (compute.tf): keep the image it was launched with.

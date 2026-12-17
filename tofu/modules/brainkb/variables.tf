@@ -277,6 +277,18 @@ variable "graph_data_volume_size_gb" {
   default     = 30
 }
 
+variable "graph_instance_name" {
+  description = "Name tag of the graph server's EC2 instance; null: <name>-graph, like its other resources."
+  type        = string
+  default     = null
+}
+
+variable "graph_allowed_cidrs" {
+  description = "Outside addresses (CIDRs) allowed to the graph database's port, behind its login; for testing. Empty: the app server only."
+  type        = list(string)
+  default     = []
+}
+
 variable "graph_port" {
   description = "Port of the graph database's nginx on the graph server, open to the app server only."
   type        = number

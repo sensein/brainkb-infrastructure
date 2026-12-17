@@ -42,6 +42,8 @@ module "brainkb" {
   monitoring_hostname      = var.monitoring_hostname
   monitoring_instance_type = var.monitoring_instance_type
   monitoring_instance_name = var.monitoring_instance_name
+  graph_instance_name      = var.graph_instance_name
+  graph_allowed_cidrs      = var.graph_allowed_cidrs
 
   enable_data_bucket = var.enable_data_bucket
   enable_fsx         = var.enable_fsx

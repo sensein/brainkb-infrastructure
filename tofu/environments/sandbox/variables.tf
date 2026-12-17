@@ -147,3 +147,15 @@ variable "monitoring_instance_name" {
   type        = string
   default     = null
 }
+
+variable "graph_instance_name" {
+  description = "Name tag of the graph server's instance — see the brainkb module's graph_instance_name. Set in sandbox.tfvars."
+  type        = string
+  default     = null
+}
+
+variable "graph_allowed_cidrs" {
+  description = "Outside addresses allowed to the graph database's port — see the brainkb module's graph_allowed_cidrs. Set in sandbox.tfvars."
+  type        = list(string)
+  default     = []
+}

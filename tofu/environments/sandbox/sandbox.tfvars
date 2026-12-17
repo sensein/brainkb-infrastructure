@@ -113,6 +113,13 @@ graph_instance_type = "r8g.large"
 # Room for a restore next to the live store, and for larger test data.
 graph_data_volume_size_gb = 100
 
+# Name of the graph server's instance (2026-12-17).
+graph_instance_name = "oxigraph-db"
+
+# Oxigraph's API (port 7878, behind its login) from these addresses, for testing against QLever on the
+# same server size (2026-12-17). Remove when testing is done.
+graph_allowed_cidrs = ["18.29.56.21/32"]
+
 # test.brainkb.org's own monitoring server (2026-12-16): Prometheus and Grafana from
 # sensein/monitor-braibkb-services, set up by pyinfra/monitoring.py, at status.test.brainkb.org (its own
 # certificate on this ALB). Separate from production's status.brainkb.org (brainkb-monitoring), which
