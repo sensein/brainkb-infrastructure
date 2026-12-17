@@ -76,6 +76,12 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "qlever_instance_id" {
+  description = "A QLever server outside this stack for the monitoring server to watch — see the brainkb module's qlever_instance_id. Set in sandbox.tfvars."
+  type        = string
+  default     = null
+}
+
 variable "graph_instance_type" {
   description = "EC2 instance type for the graph server."
   type        = string

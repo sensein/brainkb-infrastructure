@@ -87,6 +87,17 @@ if GRAPH:
         "targets": {"node": f"{GRAPH['private_ip']}:9100", "containers": f"{GRAPH['private_ip']}:9102"},
     })
 
+# The QLever server outside this stack (tofu qlever_instance_id), on its public IP: the API's health, and
+# its metrics agent (9100 host, 9101 the API's requests, 9102 containers), open to this server alone.
+QLEVER = (host.data.get("monitoring") or {}).get("qlever")
+if QLEVER:
+    ip = QLEVER["public_ip"]
+    SERVICES.append({
+        "id": "qlever", "name": "QLever", "description": "QLever SPARQL server (qlever_database)",
+        "health_url": f"http://{ip}/health", "probe_module": "http_2xx", "public": True,
+        "targets": {"node": f"{ip}:9100", "app": f"{ip}:9101", "containers": f"{ip}:9102"},
+    })
+
 stack_env = "\n".join([
     "# Written by pyinfra/monitoring.py.",
     f"GRAFANA_ADMIN_PASSWORD={secrets['GRAFANA_ADMIN_PASSWORD']}",

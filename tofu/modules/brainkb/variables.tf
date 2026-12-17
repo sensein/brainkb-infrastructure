@@ -200,6 +200,12 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "qlever_instance_id" {
+  description = "A QLever server outside this stack (sensein/qlever_database, its own CloudFormation stack) for the monitoring server to watch: its API health on port 80 (public), and its metrics on 9100-9102, which tofu opens on that server's security group to the monitoring server's Elastic IP alone. Null: not watched."
+  type        = string
+  default     = null
+}
+
 variable "graph_instance_type" {
   description = "EC2 instance type for the graph server."
   type        = string
