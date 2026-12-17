@@ -113,26 +113,23 @@ graph_instance_type = "r8g.large"
 # Room for a restore next to the live store, and for larger test data.
 graph_data_volume_size_gb = 100
 
-# Monitoring on a small server of its own (2026-12-16): Prometheus and Grafana from
-# sensein/monitor-braibkb-services, set up by pyinfra/monitoring.py. Public status page and, after BrainKB
-# sign-in, Grafana at this hostname (its own certificate on the ALB). t4g.small (2 GB, Graviton) is about
-# $12/month; the 20 GB data volume holds 90 days of history.
-enable_monitoring_server = true
+# No monitoring server of its own: BrainKB is watched by the shared monitoring stack
+# (brainkb-monitoring, status.brainkb.org), which is for production (2026-12-16).
+# Set true to give the sandbox its own Prometheus and Grafana (pyinfra/monitoring.py).
+enable_monitoring_server = false
 monitoring_hostname      = "status.test.brainkb.org"
 monitoring_instance_type = "t4g.small"
 
 # The QLever server (sensein/qlever_database, CloudFormation stack qlever-ec2 in
-# us-east-2), watched by the monitoring server: its API's health, and its host,
-# API and container metrics (2026-12-16).
+# us-east-2), watched by this stack's monitoring server when it has one.
 qlever_instance_id = "i-0b1a6d7f1503d4f0d"
 
 # BrainKB's MCP server (sensein/brainkb_mcp) for test.brainkb.org, on the app
 # server next to its backend (2026-12-16): https://mcp.test.brainkb.org/mcp.
-# Branch: --data mcp_branch=... (default main). The monitoring server checks it.
+# Branch: --data mcp_branch=... (default main).
 enable_mcp   = true
 mcp_hostname = "mcp.test.brainkb.org"
 
-# status.brainkb.org (the shared monitoring stack, brainkb-monitoring) signs in
-# through test.brainkb.org's user-management (2026-12-16): its callback is
-# allowed here, with the audience monitoring.
-sso_extra_return_urls = ["https://status.brainkb.org/manage/sso/callback"]
+# status.brainkb.org is for production and signs in through production's
+# user-management, so no outside monitoring callbacks are allowed here.
+sso_extra_return_urls = []
