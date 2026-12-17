@@ -247,7 +247,10 @@ def check_out(repos):
             # .env.local is tracked in brainkb-ui. Put the committed copy back
             # before pulling so a pull can't conflict with ours; ours is
             # written again afterwards.
-            commands.append(f"cd {path} && (git checkout -- .env.local 2>/dev/null || true)")
+            # The lockfiles too: `npm install --force` during the build rewrites them on the server.
+            commands.append(
+                f"cd {path} && (git checkout -- .env.local yarn.lock package-lock.json 2>/dev/null || true)"
+            )
         if path == INFRA_DIR:
             commands.append(f"cd {path} && git fetch --quiet origin && git checkout --quiet --detach {ref}")
             label = ref[:12]
