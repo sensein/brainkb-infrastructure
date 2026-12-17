@@ -77,6 +77,10 @@ sandbox = [
             "data_bucket_name": _data_bucket_name,
             "graph": _graph,
             "monitoring": _monitoring,
+            # The MCP server on this server (enable_mcp), or None.
+            "mcp": _outputs["pyinfra"]["value"].get("mcp"),
+            # Sign-in callbacks of monitoring servers outside this stack (status.brainkb.org).
+            "sso_extra_return_urls": _outputs["pyinfra"]["value"].get("sso_extra_return_urls") or [],
         },
     )
 ]
@@ -111,6 +115,7 @@ monitoring = [
             "app_hostname": _public_hostname,
             "app_private_ip": _app_private_ip,
             "graph": _graph,
+            "mcp": _outputs["pyinfra"]["value"].get("mcp"),
         },
     )
 ] if _monitoring else []

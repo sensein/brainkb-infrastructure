@@ -96,6 +96,17 @@ if GRAPH:
         "targets": {"node": f"{GRAPH['private_ip']}:9100", "containers": f"{GRAPH['private_ip']}:9102"},
     })
 
+# The MCP server: this stack's own on the app server (enable_mcp; health and its metrics port), or one
+# outside it (mcp_url; health only).
+MCP_URL = (host.data.get("monitoring") or {}).get("mcp_url")
+MCP = host.data.get("mcp")
+if MCP_URL:
+    SERVICES.append({
+        "id": "mcp", "name": "BrainKB MCP", "description": f"{MCP_URL} (AI assistant connector)",
+        "health_url": f"{MCP_URL.rstrip('/')}/healthz", "probe_module": "http_2xx", "public": True,
+        **({"targets": {"app": f"{APP_IP}:{MCP['metrics_port']}"}} if MCP else {}),
+    })
+
 # The QLever server outside this stack (tofu qlever_instance_id), on its public IP: the API's health, and
 # its metrics agent (9100 host, 9101 the API's requests, 9102 containers), open to this server alone.
 QLEVER = (host.data.get("monitoring") or {}).get("qlever")

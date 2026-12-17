@@ -30,6 +30,10 @@ module "brainkb" {
 
   enable_graph_server       = var.enable_graph_server
   qlever_instance_id        = var.qlever_instance_id
+  mcp_url                   = var.mcp_url
+  enable_mcp                = var.enable_mcp
+  sso_extra_return_urls     = var.sso_extra_return_urls
+  mcp_hostname              = var.mcp_hostname
   graph_instance_type       = var.graph_instance_type
   graph_data_volume_size_gb = var.graph_data_volume_size_gb
 

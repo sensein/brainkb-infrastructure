@@ -76,6 +76,30 @@ variable "enable_graph_server" {
   default     = false
 }
 
+variable "sso_extra_return_urls" {
+  description = "Sign-in callbacks of monitoring servers outside this stack — see the brainkb module's sso_extra_return_urls. Set in sandbox.tfvars."
+  type        = list(string)
+  default     = []
+}
+
+variable "enable_mcp" {
+  description = "If true, run the MCP server on the app server — see the brainkb module's enable_mcp. Set in sandbox.tfvars."
+  type        = bool
+  default     = false
+}
+
+variable "mcp_hostname" {
+  description = "Public hostname of the MCP server — see the brainkb module's mcp_hostname."
+  type        = string
+  default     = null
+}
+
+variable "mcp_url" {
+  description = "Base URL of the sandbox's BrainKB MCP server, checked by the monitoring server — see the brainkb module's mcp_url. Set in sandbox.tfvars."
+  type        = string
+  default     = null
+}
+
 variable "qlever_instance_id" {
   description = "A QLever server outside this stack for the monitoring server to watch — see the brainkb module's qlever_instance_id. Set in sandbox.tfvars."
   type        = string
