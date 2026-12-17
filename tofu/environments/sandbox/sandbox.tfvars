@@ -120,3 +120,13 @@ monitoring_instance_name = "test-sandbox-monitoring"
 # us-east-2), watched by the monitoring server: its API's health, and its host,
 # API and container metrics (2026-12-16).
 qlever_instance_id = "i-0293f94f82fab22c6"
+
+# BrainKB's MCP server (sensein/brainkb_mcp) for test.brainkb.org, on the app
+# server next to its backend (2026-12-16): https://mcp.test.brainkb.org/mcp.
+# Branch: --data mcp_branch=... (default main).
+enable_mcp   = true
+mcp_hostname = "mcp.test.brainkb.org"
+
+# status.brainkb.org is for production and signs in through production's
+# user-management, so no outside monitoring callbacks are allowed here.
+sso_extra_return_urls = []

@@ -112,13 +112,25 @@ output "pyinfra" {
       public_path    = var.monitoring_public_path
       data_volume_id = aws_ebs_volume.monitoring_data[0].id
       public_ip      = aws_eip.monitoring[0].public_ip
-      # The MCP server it checks (mcp_url), or null.
-      mcp_url = var.mcp_url
+      # The MCP server it checks: mcp_url, else this stack's own (enable_mcp), else null.
+      mcp_url = var.mcp_url != null ? var.mcp_url : (var.enable_mcp ? "https://${var.mcp_hostname}" : null)
       # The QLever server it watches (qlever_instance_id), or null.
       qlever = length(data.aws_instance.qlever) > 0 ? {
         instance_id = var.qlever_instance_id
         public_ip   = data.aws_instance.qlever[0].public_ip
       } : null
+    } : null
+
+    # Sign-in callbacks of monitoring servers outside this stack (sso_extra_return_urls).
+    sso_extra_return_urls = var.sso_extra_return_urls
+
+    # The MCP server on the app server (mcp.tf), or null.
+    mcp = var.enable_mcp ? {
+      hostname     = var.mcp_hostname
+      port         = var.mcp_port
+      metrics_port = var.mcp_metrics_port
+      # Where the ALB's requests come from (MCP_TRUSTED_PROXIES)
+      trusted_proxies = data.aws_vpc.mcp[0].cidr_block
     } : null
 
     # The graph server (graph.tf), or null when there isn't one.
