@@ -56,6 +56,9 @@ if str(host.data.get("use_graph_server", True)).lower() in ("false", "0", "no"):
 # database is QLever behind the BrainKB Storage API, and PostgreSQL is there too. Only the backend
 # runs here then.
 STORAGE = bool(GRAPH and GRAPH.get("postgres_port"))
+# The old PostgreSQL that ran on this server, and where its saved copies go (this server's disk).
+OLD_POSTGRES_CONTAINER = "brainkb-postgres-sandbox"
+OLD_DATABASE_DIR = "/home/ubuntu/old-database"
 STORAGE_TOKENS = ["STORAGE_API_TOKEN", "STORAGE_API_USER_TOKEN", "STORAGE_API_ANALYST_TOKEN"]
 if STORAGE:
     # The database password is the graph server's BRAINKB_DB_PASSWORD, read from its secrets so the
@@ -262,6 +265,44 @@ if STORAGE:
             f"timeout 10 bash -c '</dev/tcp/{database['host']}/{database['port']}' "
             '|| { echo "PostgreSQL on the graph server is not reachable; backend not switched." >&2; exit 1; }',
         ],
+    )
+    # The old PostgreSQL on this server (users, roles, spaces, jobs), while its container is still here:
+    # a full copy is saved on this server's disk every time, before anything is removed.
+    #   --data restore_old_database=true   also loads that copy into the new PostgreSQL, if it is still empty
+    # Passwords stay out of the command lines: the old container trusts its own socket, and the new
+    # database's login is read from .env inside a throwaway container.
+    new_db = (
+        f"docker run --rm -i --env-file {INFRA_DIR}/sandbox/.env postgres:16-alpine sh -c "
+        "'PGPASSWORD=\"$JWT_POSTGRES_DATABASE_PASSWORD\" psql -q -v ON_ERROR_STOP=1 \"$@\" "
+        "\"host=$JWT_POSTGRES_DATABASE_HOST_URL port=$JWT_POSTGRES_DATABASE_PORT "
+        "dbname=$JWT_POSTGRES_DATABASE_NAME user=$JWT_POSTGRES_DATABASE_USER sslmode=require\"' psql"
+    )
+    restore = str(host.data.get("restore_old_database", False)).lower() in ("true", "1", "yes")
+    server.shell(
+        name="Save a copy of the old PostgreSQL on this server" + (" and load it into the new one" if restore else ""),
+        commands=[
+            f"set -e; old={OLD_POSTGRES_CONTAINER}; dir={OLD_DATABASE_DIR}; "
+            "if ! docker ps -q -f name=^$old$ | grep -q .; then "
+            'echo "No old PostgreSQL container is running here; nothing to save. Copies kept: $(ls $dir 2>/dev/null | wc -l)"; exit 0; fi; '
+            "mkdir -p $dir && chmod 700 $dir; "
+            "f=$dir/brainkb-$(date -u +%Y-%m-%dT%H%M%SZ).sql.gz; "
+            "docker exec $old sh -c 'u=${POSTGRES_USER:-postgres}; pg_dump -U \"$u\" --no-owner --no-privileges \"${POSTGRES_DB:-$u}\"' "
+            "| gzip > $f.tmp; "
+            # A dump that ended early has no completion line: it is not kept as a good copy.
+            "gzip -dc $f.tmp | tail -5 | grep -q 'PostgreSQL database dump complete' "
+            '|| { rm -f $f.tmp; echo "The copy of the old database is not complete; stopping." >&2; exit 1; }; '
+            "mv $f.tmp $f; chmod 600 $f; "
+            'echo "Saved $f ($(wc -c < $f) bytes)"; '
+            + (
+                f"n=$({new_db} -At -c \"select count(*) from information_schema.tables where table_schema = 'public'\" < /dev/null); "
+                'if [ "$n" != 0 ]; then echo "The new database already has $n tables; the old copy was not loaded."; exit 0; fi; '
+                f"gzip -dc $f | {new_db} --single-transaction > /dev/null "
+                '&& echo "Loaded the old database into the new PostgreSQL." '
+                '|| { echo "Loading the old database failed; the new database is unchanged. The copy is in $f." >&2; exit 1; }'
+                if restore else "true"
+            ),
+        ],
+        _sudo=True,
     )
 else:
     install_graph_count()

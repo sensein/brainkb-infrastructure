@@ -294,8 +294,23 @@ answer from the app server.
 
 The containers the app server no longer runs (PostgreSQL, pgAdmin,
 Oxigraph, its nginx) are removed. Their data is not: the old PostgreSQL
-volume and `/home/ubuntu/oxigraph-db` stay. The new PostgreSQL starts
-empty, so users and spaces are created again.
+volume and `/home/ubuntu/oxigraph-db` stay.
+
+**The old users.** Before the old PostgreSQL container is removed, the
+deploy saves a full copy of its database (users, roles, spaces, jobs) in
+`/home/ubuntu/old-database/brainkb-<time>.sql.gz` on the app server. It
+stops if the copy is not complete.
+
+The new PostgreSQL starts empty. To reuse the old users, load the copy
+during the switch:
+
+    BRAINKB_ENV=sandbox pyinfra pyinfra/inventory.py pyinfra/deploy.py --limit sandbox --data restore_old_database=true
+
+It loads only into a new database that has no tables yet, in one
+transaction: if anything fails, the new database is left unchanged and the
+deploy stops. The copy holds everything in the old database, so spaces and
+job history come back too; their graphs are in QLever only after the data
+is loaded there.
 
 pgAdmin from your machine:
 
