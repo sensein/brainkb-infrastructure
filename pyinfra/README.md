@@ -282,7 +282,13 @@ query_service needs three Storage API tokens in the backend secrets:
 | `STORAGE_API_USER_TOKEN` | read | queries by other users |
 | `STORAGE_API_ANALYST_TOKEN` | read, analyst | federated queries by analysts |
 
-The deploy stops if one is missing. It also stops, before changing
+Create and store them after the graph server's first deploy:
+
+    BRAINKB_ENV=sandbox pyinfra/storage-tokens.py
+
+It asks the Storage API on the graph server for the three tokens and stores
+each as its own parameter in the backend secrets; it touches no other
+parameter. The deploy stops if one is missing. It also stops, before changing
 anything, if the Storage API or PostgreSQL on the graph server does not
 answer from the app server.
 
