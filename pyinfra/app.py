@@ -277,6 +277,7 @@ if STORAGE:
         "\"host=$JWT_POSTGRES_DATABASE_HOST_URL port=$JWT_POSTGRES_DATABASE_PORT "
         "dbname=$JWT_POSTGRES_DATABASE_NAME user=$JWT_POSTGRES_DATABASE_USER sslmode=require\"' psql"
     )
+    # "Empty" means no tables: pg_tables leaves out the views that extensions (pg_stat_statements) add.
     restore = str(host.data.get("restore_old_database", False)).lower() in ("true", "1", "yes")
     server.shell(
         name="Save a copy of the old PostgreSQL on this server" + (" and load it into the new one" if restore else ""),
@@ -294,7 +295,7 @@ if STORAGE:
             "mv $f.tmp $f; chmod 600 $f; "
             'echo "Saved $f ($(wc -c < $f) bytes)"; '
             + (
-                f"n=$({new_db} -At -c \"select count(*) from information_schema.tables where table_schema = 'public'\" < /dev/null); "
+                f"n=$({new_db} -At -c \"select count(*) from pg_tables where schemaname = 'public'\" < /dev/null); "
                 'if [ "$n" != 0 ]; then echo "The new database already has $n tables; the old copy was not loaded."; exit 0; fi; '
                 f"gzip -dc $f | {new_db} --single-transaction > /dev/null "
                 '&& echo "Loaded the old database into the new PostgreSQL." '
