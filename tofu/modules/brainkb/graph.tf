@@ -158,6 +158,9 @@ resource "aws_instance" "graph" {
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required" # IMDSv2 required
+    # With the QLever stack, the role's credentials are also used inside containers (PostgreSQL's
+    # backups, loading files from the bucket): one hop more than the host itself needs.
+    http_put_response_hop_limit = var.graph_postgres_port != null ? 2 : 1
   }
 
   # The OS and Docker images only; the graph is on its own volume below.
