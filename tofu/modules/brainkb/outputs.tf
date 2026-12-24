@@ -138,6 +138,7 @@ output "pyinfra" {
       instance_id    = aws_instance.graph[0].id
       private_ip     = aws_instance.graph[0].private_ip
       port           = var.graph_port
+      postgres_port  = var.graph_postgres_port
       data_volume_id = aws_ebs_volume.graph_data[0].id
     } : null
   }
