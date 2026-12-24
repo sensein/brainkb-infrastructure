@@ -72,7 +72,7 @@ resource "aws_vpc_security_group_ingress_rule" "graph_from_app" {
   ip_protocol                  = "tcp"
   from_port                    = var.graph_port
   to_port                      = var.graph_port
-  description                  = "The graph database's API, from the app server"
+  description                  = "The graph database API, from the app server"
   tags                         = local.tags
 }
 
