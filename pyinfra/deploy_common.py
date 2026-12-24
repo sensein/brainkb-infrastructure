@@ -1,6 +1,6 @@
-"""Code shared by app.py (the app server) and graph.py (the graph server).
+"""Code shared by app.py (the app server), graph.py and qlever.py (the graph server).
 
-Imported, not run: deploy.py picks app.py or graph.py for each server.
+Imported, not run: deploy.py picks the file for each server.
 """
 
 import functools
@@ -37,6 +37,9 @@ INFRA_URL = "https://github.com/sensein/brainkb-infrastructure.git"
 MONITOR_URL = "https://github.com/sensein/monitor-braibkb-services.git"
 MCP_URL = "https://github.com/sensein/brainkb_mcp.git"
 BACKEND_URL = "https://github.com/sensein/BrainKB.git"
+# The QLever stack on the graph server (qlever.py): QLever, the Storage API, PostgreSQL, pgAdmin.
+STORAGE_URL = "https://github.com/sensein/qlever_database.git"
+STORAGE_DIR = f"{WORKSPACE}/qlever_database"
 UI_URL = "https://github.com/sensein/brainkb-ui.git"
 
 # The S3 bucket for the nightly graph backups (enable_data_bucket or
@@ -161,7 +164,7 @@ def read_ssm(path):
 
 
 def load_secrets(kind):
-    """Secrets for `kind` ("backend" or "ui") from SSM, or from
+    """Secrets for `kind` ("backend", "ui", "graph", ...) from SSM, or from
     pyinfra/secrets/<kind>.env with --data secrets_source=local."""
     if SECRETS_SOURCE == "local":
         path = SECRETS / f"{kind}.env"
