@@ -1,0 +1,27 @@
+# Added to the Storage stack's own docker-compose.yml (sensein/qlever_database)
+# on the sandbox's graph server. pyinfra/qlever.py sets COMPOSE_FILE in that
+# checkout's .env, so `docker compose` there reads both files.
+#
+# The only change: the data lives on the graph server's data volume (its own
+# EBS volume, graph.tf), not in Docker's volumes on the root disk, so it
+# outlives the server.
+#
+# Ports are settings of the stack itself (written to .env by pyinfra):
+#   API_PORT        the Storage API, open to the app server (security group)
+#   POSTGRES_BIND   0.0.0.0: PostgreSQL for the app server (TLS and password only)
+#   QLEVER_BIND     127.0.0.1: QLever's own port stays on this server
+#   pgAdmin         127.0.0.1 only; reach it through an SSM port forward
+
+volumes:
+  qlever-index:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${GRAPH_DATA_DIR:?set by pyinfra}/index" }
+  api-data:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${GRAPH_DATA_DIR}/api" }
+  pg-data:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${GRAPH_DATA_DIR}/postgres" }
+  pgadmin-data:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${GRAPH_DATA_DIR}/pgadmin" }

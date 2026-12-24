@@ -215,7 +215,97 @@ is gone hangs whatever touches it (Docker, on 2026-11-09). So:
 longer works as it is. It was a one-time copy (#20); the new setup starts
 with a fresh graph.
 
-## Graph server
+## Graph server (QLever)
+
+On the sandbox the graph server runs the QLever stack from
+[sensein/qlever_database](https://github.com/sensein/qlever_database):
+QLever, the BrainKB Storage API in front of it, PostgreSQL with its
+backups, and pgAdmin. `pyinfra/qlever.py` sets it up; `deploy.py` picks it
+when tofu gives the graph server a PostgreSQL port (`graph_postgres_port`
+in `sandbox.tfvars`). The test environment still runs Oxigraph there (next
+section).
+
+What is reachable, and from where:
+
+| Service | Port | Reachable from |
+|---|---|---|
+| Storage API | 8080 (`graph_port`) | the app server only (security group); every request needs a token |
+| PostgreSQL | 5432 (`graph_postgres_port`) | the app server only; TLS and a password |
+| QLever | 7001 | the graph server itself |
+| pgAdmin | 5051 | the graph server itself; use an SSM port forward |
+
+Data is on the graph server's own EBS volume, in
+`/data/oxigraph/qlever-stack` (the mount point keeps its old name). An old
+Oxigraph store in `/data/oxigraph/store` is left alone.
+
+Backups, both to the data bucket:
+
+- PostgreSQL: changes continuously and a full copy daily, in `postgres/`.
+- The graph: a nightly N-Quads export (`brainkb-graph-export`), in `backups/`.
+
+First time:
+
+1. Store the secrets (you are prompted for each value):
+
+       for key in QLEVER_ACCESS_TOKEN ADMIN_PASSWORD POSTGRES_PASSWORD BRAINKB_DB_PASSWORD PGADMIN_DEFAULT_PASSWORD; do
+         pyinfra/push-secrets.py graph --prefix /brainkb/sandbox2 --set $key
+       done
+
+   While sensein/qlever_database is private, also `--set STORAGE_REPO_TOKEN`
+   (a GitHub token that can read that repository).
+2. `tofu apply` in `tofu/environments/sandbox` (opens ports 8080 and 5432 to
+   the app server, lets the graph server write PostgreSQL backups).
+3. Deploy the graph server:
+
+       BRAINKB_ENV=sandbox pyinfra pyinfra/inventory.py pyinfra/deploy.py --limit graph
+
+   It stops Oxigraph there, builds and starts the stack, and checks that the
+   Storage API and PostgreSQL answer and that QLever's port is private.
+
+The index starts empty. Load data through the Storage API.
+
+### App server
+
+With the QLever stack on the graph server, the app server runs only the
+backend (`sandbox/docker-compose.storage.yml`). `pyinfra/app.py` points it
+at the graph server:
+
+- `STORAGE_API_URL`: the Storage API on the graph server's private address.
+- `DB_*` and `JWT_POSTGRES_DATABASE_*`: PostgreSQL there, with the user
+  `brainkb` and the graph secrets' `BRAINKB_DB_PASSWORD`.
+
+query_service needs three Storage API tokens in the backend secrets:
+
+| Key | Scopes | Used for |
+|---|---|---|
+| `STORAGE_API_TOKEN` | read, write, admin | its own work and queries by admins |
+| `STORAGE_API_USER_TOKEN` | read | queries by other users |
+| `STORAGE_API_ANALYST_TOKEN` | read, analyst | federated queries by analysts |
+
+Create and store them after the graph server's first deploy:
+
+    BRAINKB_ENV=sandbox pyinfra/storage-tokens.py
+
+It asks the Storage API on the graph server for the three tokens and stores
+each as its own parameter in the backend secrets; it touches no other
+parameter. The deploy stops if one is missing. It also stops, before changing
+anything, if the Storage API or PostgreSQL on the graph server does not
+answer from the app server.
+
+The containers the app server no longer runs (PostgreSQL, pgAdmin,
+Oxigraph, its nginx) are removed. Their data is not: the old PostgreSQL
+volume and `/home/ubuntu/oxigraph-db` stay. The new PostgreSQL starts
+empty, so users and spaces are created again.
+
+pgAdmin from your machine:
+
+    aws ssm start-session --target <graph instance id> \
+      --document-name AWS-StartPortForwardingSession \
+      --parameters portNumber=5051,localPortNumber=5051
+
+then open http://localhost:5051.
+
+## Graph server (Oxigraph, test)
 
 The graph database runs on a server of its own (decided 2026-12-15):
 Oxigraph now, QLever on another server later, so the two can be

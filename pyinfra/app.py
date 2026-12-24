@@ -52,8 +52,44 @@ GRAPH = host.data.get("graph")
 # data in OXIGRAPH_DATA_DIR (as it was before the switch).
 if str(host.data.get("use_graph_server", True)).lower() in ("false", "0", "no"):
     GRAPH = None
+# The graph server runs the QLever stack (graph_postgres_port in tofu, pyinfra/qlever.py): the graph
+# database is QLever behind the BrainKB Storage API, and PostgreSQL is there too. Only the backend
+# runs here then.
+STORAGE = bool(GRAPH and GRAPH.get("postgres_port"))
+STORAGE_TOKENS = ["STORAGE_API_TOKEN", "STORAGE_API_USER_TOKEN", "STORAGE_API_ANALYST_TOKEN"]
+if STORAGE:
+    # The database password is the graph server's BRAINKB_DB_PASSWORD, read from its secrets so the
+    # two always match.
+    db_password = load_secrets("graph").get("BRAINKB_DB_PASSWORD")
+    if not db_password:
+        raise SystemExit("BRAINKB_DB_PASSWORD is missing from the graph secrets. See pyinfra/qlever.py.")
+    database = {
+        "host": GRAPH["private_ip"],
+        "port": str(GRAPH["postgres_port"]),
+        "name": "brainkb",
+        "user": "brainkb",
+        "password": db_password,
+    }
 GRAPH_SETTINGS = (
     {
+        "COMPOSE_FILE": "docker-compose.storage.yml",
+        "COMPOSE_PROFILES": "",
+        "STORAGE_API_URL": f"http://{GRAPH['private_ip']}:{GRAPH['port']}",
+        # Django (APItokenmanager) and the services: the same PostgreSQL, which accepts TLS only.
+        "DB_HOST": database["host"],
+        "DB_PORT": database["port"],
+        "DB_NAME": database["name"],
+        "DB_USER": database["user"],
+        "DB_PASSWORD": database["password"],
+        "JWT_POSTGRES_DATABASE_HOST_URL": database["host"],
+        "JWT_POSTGRES_DATABASE_PORT": database["port"],
+        "JWT_POSTGRES_DATABASE_NAME": database["name"],
+        "JWT_POSTGRES_DATABASE_USER": database["user"],
+        "JWT_POSTGRES_DATABASE_PASSWORD": database["password"],
+        "PGSSLMODE": "require",
+    }
+    if STORAGE
+    else {
         "COMPOSE_FILE": "docker-compose.yml:docker-compose.graph-server.yml",
         "COMPOSE_PROFILES": "",
         "GRAPH_SERVER_IP": GRAPH["private_ip"],
@@ -126,6 +162,14 @@ if MONITORING or host.data.get("sso_extra_return_urls"):
         backend_secrets.get("USERMANAGEMENT_TOKEN_AUDIENCES") or "usermanagement,query_service,ml_service,chat_service",
         ["monitoring"],
     )
+
+if STORAGE:
+    missing = [key for key in STORAGE_TOKENS if not backend_secrets.get(key)]
+    if missing:
+        raise SystemExit(
+            f"Missing in the backend secrets: {', '.join(missing)}. They are Storage API tokens for "
+            "query_service; see pyinfra/README.md, 'Graph server (QLever)'."
+        )
 
 backend_values = {**backend_secrets, **BACKEND_SETTINGS}
 backend_env = render_env((REPO_ROOT / "sandbox" / "backend.env.template").read_text(), backend_values)
@@ -206,14 +250,28 @@ files.put(
 # Docker commands run under sudo: the docker group change above only takes
 # effect in new login sessions.
 
-install_graph_count()
-server.shell(
-    name=f"Keep Oxigraph's data in {OXIGRAPH_DATA_DIR}",
-    commands=[f"mkdir -p {OXIGRAPH_DATA_DIR}"],
-    _sudo=True,
-)
+if STORAGE:
+    # Before the backend is pointed at the graph server: the Storage API and PostgreSQL answer from
+    # here. Stops otherwise, leaving everything as it was.
+    server.shell(
+        name="Check the Storage API and PostgreSQL on the graph server answer",
+        commands=[
+            f"out=$(curl -sf --max-time 30 {GRAPH_SETTINGS['STORAGE_API_URL']}/health) "
+            '&& echo "$out" | grep -q \'"storage" *: *"ok"\' '
+            '|| { echo "The Storage API is not healthy; backend not switched: $out" >&2; exit 1; }',
+            f"timeout 10 bash -c '</dev/tcp/{database['host']}/{database['port']}' "
+            '|| { echo "PostgreSQL on the graph server is not reachable; backend not switched." >&2; exit 1; }',
+        ],
+    )
+else:
+    install_graph_count()
+    server.shell(
+        name=f"Keep Oxigraph's data in {OXIGRAPH_DATA_DIR}",
+        commands=[f"mkdir -p {OXIGRAPH_DATA_DIR}"],
+        _sudo=True,
+    )
 
-if GRAPH:
+if GRAPH and not STORAGE:
     # Before the backend is pointed at the graph server: it answers, with
     # the login in .env, and holds a graph. Stops here otherwise, leaving
     # everything as it was. The login stays inside the containers (read
@@ -254,7 +312,24 @@ server.shell(
     _sudo=True,
 )
 
-if GRAPH:
+if STORAGE:
+    # The containers this server no longer runs, removed by name. Their data stays: Docker's volumes
+    # (the old PostgreSQL and pgAdmin) and OXIGRAPH_DATA_DIR are not touched.
+    server.shell(
+        name="Remove the local PostgreSQL, pgAdmin, Oxigraph and its nginx (the graph server has them now)",
+        commands=[
+            "for c in brainkb-postgres-sandbox brainkb-pgadmin-sandbox brainkb-oxigraph-nginx-sandbox "
+            "brainkb-oxigraph-sandbox; do docker ps -aq -f name=^$c$ | grep -q . && docker rm -f $c >/dev/null || true; done",
+        ],
+        _sudo=True,
+    )
+    files.file(
+        name="Remove the nightly graph backup here (the graph server runs it)",
+        path=BACKUP_CRON,
+        present=False,
+        _sudo=True,
+    )
+elif GRAPH:
     # Oxigraph and its nginx are in the local-graph profile, which `up`
     # leaves alone when it's off, so they're removed by name. Their data
     # in OXIGRAPH_DATA_DIR stays.
@@ -318,7 +393,8 @@ if MCP:
 # with the backend's own database login), and the graph's metrics while Oxigraph runs here.
 
 if MONITORING:
-    install_monitoring_agent(postgres={
+    # PostgreSQL's statistics only while it runs here.
+    install_monitoring_agent(postgres=None if STORAGE else {
         "user": backend_values.get("JWT_POSTGRES_DATABASE_USER") or "postgres",
         "password": backend_values.get("JWT_POSTGRES_DATABASE_PASSWORD") or "postgres",
     })
