@@ -77,16 +77,30 @@ SERVICES = [
         "health_url": f"https://queryservice.{APP_HOSTNAME}/docs", "probe_module": "http_2xx", "public": True,
         "targets": {"app": f"{APP_IP}:8010"},
     },
-    {
+]
+# With PostgreSQL on the graph server (tofu graph_postgres_port), the graph server runs QLever behind the
+# Storage API and the app server has no database of its own.
+STORAGE = bool((GRAPH or {}).get("postgres_port"))
+if not STORAGE:
+    SERVICES.append({
         # Admins only (not on the public page): the backend's PostgreSQL, checked through postgres-exporter,
         # which must reach the database (pg_up 1); its statistics are the database metrics.
         "id": "postgres", "name": "PostgreSQL", "description": "The backend's database, on the app server",
         "health_url": f"http://{APP_IP}:9187/metrics", "probe_module": "postgres_up", "public": False,
         "targets": {"database": f"{APP_IP}:9187"},
-    },
-]
+    })
+if STORAGE:
+    SERVICES.append({
+        # The Storage API's /health answers ok only when the API and QLever behind it both work; the API
+        # itself needs its PostgreSQL to start.
+        "id": "graph-database", "name": "Graph database (QLever)",
+        "description": "QLever behind the Storage API, with PostgreSQL, on the graph server",
+        "health_url": f"http://{GRAPH['private_ip']}:{GRAPH['port']}/health", "probe_module": "http_2xx",
+        "public": True,
+        "targets": {"node": f"{GRAPH['private_ip']}:9100", "containers": f"{GRAPH['private_ip']}:9102"},
+    })
 ENGINE_NAME = "QLever" if (GRAPH or {}).get("engine") == "qlever" else "Oxigraph"
-if GRAPH:
+if GRAPH and not STORAGE:
     SERVICES.append({
         # The name says which engine runs: "Graph database (Oxigraph)" or "Graph database (QLever)"
         "id": "graph-database", "name": f"Graph database ({ENGINE_NAME})", "description": f"{ENGINE_NAME} on the graph server",
