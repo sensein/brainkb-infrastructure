@@ -90,6 +90,21 @@ resource "aws_vpc_security_group_ingress_rule" "graph_postgres_from_app" {
   tags                         = local.tags
 }
 
+# The graph database API for named operator IPs, for testing from a laptop
+# (graph_api_allowed_cidrs, set locally and never to everyone). The API is
+# plain HTTP here and still asks for a token.
+resource "aws_vpc_security_group_ingress_rule" "graph_api_from_operator" {
+  for_each = toset(var.enable_graph_server ? var.graph_api_allowed_cidrs : [])
+
+  security_group_id = aws_security_group.graph[0].id
+  ip_protocol       = "tcp"
+  from_port         = var.graph_port
+  to_port           = var.graph_port
+  cidr_ipv4         = each.value
+  description       = "The graph database API, from operator IP ${each.value}"
+  tags              = local.tags
+}
+
 resource "aws_vpc_security_group_egress_rule" "graph_egress_all" {
   count = var.enable_graph_server ? 1 : 0
 

@@ -46,6 +46,7 @@ module "brainkb" {
   graph_data_volume_size_gb = var.graph_data_volume_size_gb
   graph_port                = var.graph_port
   graph_postgres_port       = var.graph_postgres_port
+  graph_api_allowed_cidrs   = var.graph_api_allowed_cidrs
 
   enable_monitoring_server = var.enable_monitoring_server
   monitoring_hostname      = var.monitoring_hostname
