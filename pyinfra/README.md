@@ -264,6 +264,33 @@ First time:
 
 The index starts empty. Load data through the Storage API.
 
+### App server
+
+With the QLever stack on the graph server, the app server runs only the
+backend (`sandbox/docker-compose.storage.yml`). `pyinfra/app.py` points it
+at the graph server:
+
+- `STORAGE_API_URL`: the Storage API on the graph server's private address.
+- `DB_*` and `JWT_POSTGRES_DATABASE_*`: PostgreSQL there, with the user
+  `brainkb` and the graph secrets' `BRAINKB_DB_PASSWORD`.
+
+query_service needs three Storage API tokens in the backend secrets:
+
+| Key | Scopes | Used for |
+|---|---|---|
+| `STORAGE_API_TOKEN` | read, write, admin | its own work and queries by admins |
+| `STORAGE_API_USER_TOKEN` | read | queries by other users |
+| `STORAGE_API_ANALYST_TOKEN` | read, analyst | federated queries by analysts |
+
+The deploy stops if one is missing. It also stops, before changing
+anything, if the Storage API or PostgreSQL on the graph server does not
+answer from the app server.
+
+The containers the app server no longer runs (PostgreSQL, pgAdmin,
+Oxigraph, its nginx) are removed. Their data is not: the old PostgreSQL
+volume and `/home/ubuntu/oxigraph-db` stay. The new PostgreSQL starts
+empty, so users and spaces are created again.
+
 pgAdmin from your machine:
 
     aws ssm start-session --target <graph instance id> \
