@@ -63,6 +63,35 @@ resource "aws_iam_role_policy" "graph_backups" {
   policy = local.backups_policy
 }
 
+# PostgreSQL on the graph server (graph_postgres_port) sends its backups to
+# postgres/ in the data bucket: changes continuously and a full copy daily
+# (WAL-G, in sensein/qlever_database). It removes old backups itself, so it
+# may delete there; the bucket keeps deleted versions for a while. postgres/
+# is outside the expiry rule for backups/, so S3 never removes the newest
+# full copy on its own.
+resource "aws_iam_role_policy" "graph_postgres_backups" {
+  count = local.data_bucket_enabled && var.enable_graph_server && var.graph_postgres_port != null ? 1 : 0
+
+  name = "${local.graph_name}-postgres-backups"
+  role = aws_iam_role.graph[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.data[0].arn}/postgres/*"
+      },
+      {
+        Effect    = "Allow"
+        Action    = "s3:ListBucket"
+        Resource  = aws_s3_bucket.data[0].arn
+        Condition = { StringLike = { "s3:prefix" = ["postgres/*"] } }
+      },
+    ]
+  })
+}
+
 resource "aws_iam_instance_profile" "app" {
   name = "${local.name}-app"
   role = aws_iam_role.app.name
