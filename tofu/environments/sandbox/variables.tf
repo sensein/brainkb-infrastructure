@@ -124,6 +124,24 @@ variable "graph_data_volume_size_gb" {
   default     = 30
 }
 
+variable "graph_port" {
+  description = "Port of the graph database's API on the graph server — see the brainkb module's graph_port."
+  type        = number
+  default     = 7878
+}
+
+variable "graph_api_allowed_cidrs" {
+  description = "Operator IPs (x.x.x.x/32) that may reach the graph database API on the graph server, for testing. Set locally in sandbox.auto.tfvars (gitignored), not here."
+  type        = list(string)
+  default     = []
+}
+
+variable "graph_postgres_port" {
+  description = "Port of PostgreSQL on the graph server, or null for none — see the brainkb module's graph_postgres_port."
+  type        = number
+  default     = null
+}
+
 variable "enable_monitoring_server" {
   description = "If true, monitoring (Prometheus and Grafana) runs on a small server of its own — see the brainkb module's enable_monitoring_server. Set in sandbox.tfvars."
   type        = bool

@@ -2,7 +2,7 @@
 """Store sandbox secrets in SSM Parameter Store, where deploy.py reads them.
 
 Each key becomes one SecureString parameter:
-/brainkb/sandbox/<kind>/<KEY>, where <kind> is "backend", "ui", "monitoring" or "mcp".
+/brainkb/sandbox/<kind>/<KEY>, where <kind> is "backend", "ui", "monitoring", "mcp" or "graph".
 --prefix changes /brainkb/sandbox, matching deploy.py's ssm_prefix.
 
     # Load every non-empty KEY=value line from an env file:
@@ -77,7 +77,7 @@ def read_env(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=["backend", "ui", "monitoring", "mcp"])
+    parser.add_argument("kind", choices=["backend", "ui", "monitoring", "mcp", "graph"])
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("env_file", nargs="?", help="env file to load (KEY=value lines)")
     group.add_argument("--set", metavar="KEY", help="set one key; prompts for the value")
