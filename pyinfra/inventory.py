@@ -122,6 +122,8 @@ graph = [
             "data_bucket_name": _data_bucket_name,
             "data_volume_id": _graph["data_volume_id"],
             "graph_port": _graph["port"],
+            # PostgreSQL on the graph server: with it, deploy.py runs qlever.py there.
+            "graph_postgres_port": _graph.get("postgres_port"),
             "monitoring": _monitoring,
         },
     )
