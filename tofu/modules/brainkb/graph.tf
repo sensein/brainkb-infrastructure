@@ -1,8 +1,12 @@
-# A separate server for the graph database (decided 2026-12-15): Oxigraph
-# now, with QLever on a server of its own later, so the two can be compared
-# and the site can fall back to Oxigraph. Only the app server reaches it,
-# through Oxigraph's nginx (password-protected) on graph_port. No public
-# hostname and no load balancer; admin access is SSM, as for the app server.
+# A separate server for the graph database. Only the app server reaches it,
+# on graph_port. No public hostname and no load balancer; admin access is SSM,
+# as for the app server.
+#
+# What runs on it is pyinfra's choice (pyinfra/graph.py):
+#   - sandbox: QLever behind the BrainKB Storage API (sensein/qlever_database)
+#     on graph_port, with PostgreSQL next to it on graph_postgres_port.
+#     QLever's own port and pgAdmin are not opened to any other server.
+#   - test: Oxigraph behind its nginx (password-protected) on graph_port.
 
 locals {
   graph_name = "${local.name}-graph"
@@ -68,7 +72,21 @@ resource "aws_vpc_security_group_ingress_rule" "graph_from_app" {
   ip_protocol                  = "tcp"
   from_port                    = var.graph_port
   to_port                      = var.graph_port
-  description                  = "The Oxigraph nginx, from the app server"
+  description                  = "The graph database API, from the app server"
+  tags                         = local.tags
+}
+
+# PostgreSQL next to the graph database (graph_postgres_port), for the app
+# server's services. It accepts only TLS connections with a password.
+resource "aws_vpc_security_group_ingress_rule" "graph_postgres_from_app" {
+  count = var.enable_graph_server && var.graph_postgres_port != null ? 1 : 0
+
+  security_group_id            = aws_security_group.graph[0].id
+  referenced_security_group_id = aws_security_group.app.id
+  ip_protocol                  = "tcp"
+  from_port                    = var.graph_postgres_port
+  to_port                      = var.graph_postgres_port
+  description                  = "PostgreSQL on the graph server, from the app server"
   tags                         = local.tags
 }
 
