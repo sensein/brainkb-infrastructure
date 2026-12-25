@@ -267,9 +267,26 @@ variable "graph_data_volume_size_gb" {
 }
 
 variable "graph_port" {
-  description = "Port of Oxigraph's nginx on the graph server, open to the app server only."
+  description = "Port of the graph database's API on the graph server, open to the app server only: Oxigraph's nginx (7878) or the Storage API in front of QLever (8080)."
   type        = number
   default     = 7878
+}
+
+variable "graph_api_allowed_cidrs" {
+  description = "Operator IPs (x.x.x.x/32) that may reach the graph database API on the graph server, for testing. Empty: the app server only. Never 0.0.0.0/0."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = !contains(var.graph_api_allowed_cidrs, "0.0.0.0/0")
+    error_message = "0.0.0.0/0 is not allowed for graph_api_allowed_cidrs. Name the operator IPs."
+  }
+}
+
+variable "graph_postgres_port" {
+  description = "Port of PostgreSQL on the graph server, open to the app server only. Null: no PostgreSQL there (the app server runs its own)."
+  type        = number
+  default     = null
 }
 
 variable "enable_monitoring_server" {
